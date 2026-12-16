@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace PacDancegameDemo;
 
+internal readonly record struct XboxPadRead(int Slot, int Directions, bool Start, bool Back);
+
 internal record PadRead(int Slot, string Key, int[] Down);
 
 internal sealed class Pad
@@ -49,10 +51,18 @@ internal sealed class Pad
 
     public (int Directions, bool Start, bool Back) Xbox()
     {
-        if (!xinput) return default;
+        foreach (var pad in XboxAll())
+            if (pad.Directions != 0 || pad.Start || pad.Back) return (pad.Directions, pad.Start, pad.Back);
+        return default;
+    }
+
+    public IReadOnlyList<XboxPadRead> XboxAll()
+    {
+        var reads = new List<XboxPadRead>(4);
+        if (!xinput) return reads;
         try
         {
-            // Choose one active input source; idle controllers don't mask the floor pad.
+            // Keep neutral connected slots so assigning P1 and P2 does not depend on current motion.
             for (uint i = 0; i < 4; i++)
             {
                 if (XInputGetState(i, out var state) != 0) continue;
@@ -62,11 +72,11 @@ internal sealed class Pad
                 if ((state.Buttons & 0x8001) != 0) mask |= Floor.Up;
                 if ((state.Buttons & 0x2008) != 0) mask |= Floor.Right;
                 bool start = (state.Buttons & 0x0010) != 0, back = (state.Buttons & 0x0020) != 0;
-                if (mask != 0 || start || back) return (mask, start, back);
+                reads.Add(new((int)i, mask, start, back));
             }
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { xinput = false; }
-        return default;
+        return reads;
     }
 
     public List<PadRead> Generic()

@@ -310,4 +310,105 @@ Test("an empty pack doesn't need a voice player", () =>
     var voices = new CalloutLibrary([]);
     Check(voices.Count == 0 && voices.Preview() is null && voices.Go() is null && voices.Result(true) is null);
 });
-Console.WriteLine($"{passed} timing, scoring, pad-control, presentation and announcer tests passed.");
+Test("two native pads stay separate and auto avoids mixing duplicate APIs", () =>
+{
+    DeviceFrame[] frames = [
+        new("x:0", DeviceKind.XInput, Floor.Up), new("x:2", DeviceKind.XInput, Floor.Left),
+        new("g:0", DeviceKind.UsbGamepad, Floor.Up), new("g:1", DeviceKind.UsbGamepad, Floor.Down)];
+    var pair = DuoRouting.Pick(frames, DuoInputMode.Auto, null, null, false);
+    Check(pair.Read(1, frames)?.Directions == Floor.Up);
+    Check(pair.Read(2, frames)?.Directions == Floor.Left);
+    var remaining = frames.Where(f => f.Id != "x:0").ToArray();
+    Check(pair.Read(1, remaining) is null && pair.Read(2, remaining)?.Id == "x:2");
+    var generic = DuoRouting.Pick(frames, DuoInputMode.UsbGamepads, null, null, true);
+    Check(generic.Player1 == "g:1" && generic.Player2 == "g:0");
+    var autoGeneric = DuoRouting.Pick(remaining, DuoInputMode.Auto, null, null, false);
+    Check(autoGeneric.Player1 == "g:0" && autoGeneric.Player2 == "g:1");
+});
+Test("keyboard-mode pads may emit the same keys without sharing a player slot", () =>
+{
+    DeviceFrame[] frames = [new("a", DeviceKind.KeyboardPad, Floor.Right), new("b", DeviceKind.KeyboardPad, Floor.Right)];
+    var pair = DuoRouting.Pick(frames, DuoInputMode.KeyboardPads, "a", "b", false);
+    Check(pair.Read(1, frames)?.Id == "a" && pair.Read(2, frames)?.Id == "b");
+    var duplicate = DuoRouting.Pick(frames, DuoInputMode.KeyboardPads, "a", "a", false);
+    Check(duplicate.Player2 is null);
+});
+Test("two rounds can independently score simultaneous pads and one failure does not poison the other", () =>
+{
+    var notes = Enumerable.Range(1, 16).Select(i => new Step(0, i)).ToArray();
+    var p1 = new Round(notes);
+    var p2 = new Round(notes);
+    Check(p1.Press(0, 1) && p2.Press(0, 1.07));
+    for (int i = 2; i <= 16; i++)
+    {
+        p1.Advance(i + .2);
+        Check(p2.Press(0, i));
+    }
+    Check(p1.Failed && !p2.Failed && p2.BestCombo == 16 && p1.BestCombo == 1);
+});
+Test("calibration rejects duplicate beats and outliers, while speed affects only scrolling", () =>
+{
+    var cal = new TimingCalibration();
+    for (int beat = 4; beat < 18; beat++)
+    {
+        double offset = beat < 7 ? .165 : .040;
+        double tap = TimingCalibration.FirstBeat + beat * TimingCalibration.BeatSeconds + offset;
+        Check(cal.AddTap(tap) && !cal.AddTap(tap + .005));
+    }
+    Check(cal.Result() == 40);
+    var options = new TimingSettings { OffsetMs = 40, ScrollMultiplier = 2 };
+    Near(options.JudgeTime(1.04), 1);
+    Near(options.Approach(2), 1);
+    options.ScrollMultiplier = .5;
+    Near(options.JudgeTime(1.04), 1);
+    Near(options.Approach(2), 4);
+});
+Test("signed judgements expose early and late independently of grade", () =>
+{
+    var r = new Round([new(0, 1), new(1, 2), new(2, 3, 4)]);
+    r.Press(0, .962); Near(r.LastTimingError!.Value, -.038);
+    r.Press(1, 2.047); Near(r.LastTimingError!.Value, .047);
+    r.Press(2, 3.04); r.Advance(4); Near(r.LastTimingError!.Value, .040);
+});
+Test("Neon Circuit has three bounded authored difficulty charts", () =>
+{
+    var list = Showcase.Charts;
+    Check(list.Count == 3 && list[0].Steps.Count < list[1].Steps.Count && list[1].Steps.Count < list[2].Steps.Count);
+    foreach (var c in list)
+    {
+        Check(c.Bpm == 120 && c.Steps.All(n => n.Lane is >= 0 and < 4 && n.Time >= 2 && n.Time < 34 && n.Tail is not >= 34));
+        foreach (var lane in c.Steps.GroupBy(n => n.Lane))
+        {
+            double end = -1;
+            foreach (var n in lane) { Check(n.Time > end); end = n.Tail ?? n.Time; }
+        }
+    }
+    Check(list[2].Steps.Any(n => n.Tail is not null));
+});
+Test("arcade sets continue after failure and keep each player's total", () =>
+{
+    var set = new ArcadeSession(2);
+    var failed = new ArcadePlayerResult("Basic", 50, 1, false, false);
+    var clear = new ArcadePlayerResult("Expert", 300, 25, true, true);
+    Check(set.Record("Track 1", failed, clear).Number == 1 && set.StageNumber == 2);
+    set.Record("Track 2", clear, clear);
+    set.Record("Track 3", failed, clear);
+    Check(set.Completed && set.Total(1) == 400 && set.Total(2) == 900);
+});
+Test("local records round-trip and keep the best score plus clear/full combo medals", () =>
+{
+    string path = Path.Combine(Path.GetTempPath(), $"arcade-scores-test-{Guid.NewGuid():N}", "scores.json");
+    try
+    {
+        var store = new ScoreStore(path);
+        string key = ScoreStore.ChartKey("/example/Assets/Songs/Neon/song.mp3", Showcase.Charts[0]);
+        string different = ScoreStore.ChartKey("/example/Assets/Songs/Neon/song.mp3", Showcase.Charts[1]);
+        Check(key != different);
+        store.Submit(key, "Neon", new("Basic", 900000, 8, true, false), "a.b!");
+        store.Submit(key, "Neon", new("Basic", 850000, 35, true, true), "xyz");
+        var best = new ScoreStore(path).Get(key);
+        Check(best is { Score: 900000, Initials: "AB", BestCombo: 35, FullCombo: true, Cleared: true });
+    }
+    finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, true); }
+});
+Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

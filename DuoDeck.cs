@@ -1,0 +1,303 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Path = System.Windows.Shapes.Path;
+
+namespace PacDancegameDemo;
+
+// Presentation only: the main window owns the clock, input and the independent rounds.
+internal sealed class DuoDeck
+{
+    private const double HeaderHeight = 60;
+    private static readonly Geometry Arrow = Geometry.Parse("M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z");
+    private static readonly double[] Angles = [-90, 180, 0, 90];
+    private static readonly Brush[] ColorsByLane = [Brushes.DeepSkyBlue, Brushes.RoyalBlue, Brushes.MediumOrchid, Brushes.HotPink];
+    private static readonly Brush[] StreakColors = [Brushes.Transparent, Brushes.Aqua, Brushes.GreenYellow, Brushes.Orange, Brushes.HotPink];
+    private static readonly Brush Dark = Paint(255, 9, 15, 33);
+    private readonly Canvas field = new() { ClipToBounds = true, UseLayoutRounding = false };
+    private readonly Canvas notes = new() { IsHitTestVisible = false, UseLayoutRounding = false };
+    private readonly Canvas targets = new() { IsHitTestVisible = false };
+    private readonly Rectangle[] lanes = new Rectangle[4];
+    private readonly Path[] receptors = new Path[4];
+    private readonly bool[] down = new bool[4];
+    private readonly Border frame = new() { BorderThickness = new Thickness(2), IsHitTestVisible = false };
+    private readonly Rectangle rail = new() { Height = 4, Opacity = 0 };
+    private readonly Rectangle targetLine = new() { Height = 2 };
+    private readonly StackPanel scorePanel = new();
+    private readonly TextBlock player = Label(16);
+    private readonly TextBlock chart = Label(14);
+    private readonly TextBlock score = Label(24);
+    private readonly TextBlock combo = Label(22);
+    private readonly TextBlock feedback = Label(30);
+    private readonly TextBlock cue = Label(22);
+    private readonly ProgressBar life = new() { Minimum = 0, Maximum = 1, Height = 6 };
+    private readonly Dictionary<PlayStep, Note> visible = new();
+    private readonly List<PlayStep> expired = new();
+    private readonly Streak streak = new();
+    private readonly Brush accent;
+    private LaneLayout layout;
+    private Round? round;
+    private int nextVisible;
+    private bool failed, showStreakEffects;
+    private double feedbackUntil, cueAt = -1;
+
+    public Canvas View { get; } = new() { ClipToBounds = true, IsHitTestVisible = false, UseLayoutRounding = false };
+
+    private sealed class Note
+    {
+        public required Path Head { get; init; }
+        public required RotateTransform Rotation { get; init; }
+        public TranslateTransform Motion { get; } = new();
+        public Rectangle? Tail { get; init; }
+        public ScaleTransform TailScale { get; } = new(1, 1);
+        public TranslateTransform TailMotion { get; } = new();
+    }
+
+    public DuoDeck(int playerNumber)
+    {
+        accent = playerNumber == 1 ? Brushes.DeepSkyBlue : Brushes.HotPink;
+        player.Text = $"PLAYER {playerNumber:00}";
+        player.Foreground = accent;
+        chart.Foreground = Brushes.LightSteelBlue;
+        score.Foreground = Brushes.White;
+        score.TextAlignment = TextAlignment.Right;
+        cue.Opacity = 0;
+        feedback.TextAlignment = combo.TextAlignment = cue.TextAlignment = TextAlignment.Center;
+        scorePanel.Children.Add(score);
+        scorePanel.Children.Add(life);
+        life.Foreground = accent;
+        life.Background = Paint(255, 39, 49, 76);
+        View.Children.Add(new Border { Background = Dark, Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
+        View.Children.Add(field);
+        field.Background = Paint(152, 8, 13, 34);
+        for (int i = 0; i < 4; i++)
+        {
+            lanes[i] = new Rectangle { Fill = Paint((byte)(i % 2 == 0 ? 31 : 12), 101, 123, 199), Stroke = Paint(110, 88, 104, 165), StrokeThickness = .5 };
+            field.Children.Add(lanes[i]);
+            receptors[i] = NewArrow(i, true);
+            targets.Children.Add(receptors[i]);
+        }
+        targetLine.Fill = accent;
+        targetLine.Opacity = .65;
+        field.Children.Add(targetLine);
+        field.Children.Add(rail);
+        field.Children.Add(notes);
+        field.Children.Add(targets);
+        field.Children.Add(feedback);
+        field.Children.Add(combo);
+        field.Children.Add(cue);
+        frame.BorderBrush = accent;
+        View.Children.Add(frame);
+    }
+
+    public void Begin(Round round, string chartLabel)
+    {
+        Clear();
+        this.round = round;
+        chart.Text = chartLabel;
+        WriteScore();
+    }
+
+    public void Resize(double width, double height)
+    {
+        width = Math.Max(0, width);
+        height = Math.Max(0, height);
+        View.Width = frame.Width = width;
+        View.Height = frame.Height = height;
+        ((FrameworkElement)View.Children[0]).Width = width;
+        field.Width = width;
+        field.Height = Math.Max(0, height - HeaderHeight);
+        Canvas.SetTop(field, HeaderHeight);
+        Canvas.SetLeft(player, 12);
+        Canvas.SetTop(player, 8);
+        Canvas.SetTop(chart, 31);
+        Canvas.SetLeft(chart, 12);
+        chart.Width = Math.Max(0, width * .58 - 12);
+        scorePanel.Width = Math.Max(0, width * .39 - 12);
+        Canvas.SetLeft(scorePanel, width * .61);
+        Canvas.SetTop(scorePanel, 7);
+        notes.Width = targets.Width = field.Width;
+        notes.Height = targets.Height = field.Height;
+        layout = new(field.Width, field.Height);
+        double laneWidth = width / 4;
+        for (int i = 0; i < 4; i++)
+        {
+            lanes[i].Width = laneWidth;
+            lanes[i].Height = field.Height;
+            Canvas.SetLeft(lanes[i], i * laneWidth);
+            receptors[i].Width = receptors[i].Height = layout.ArrowSize;
+            receptors[i].RenderTransform = new RotateTransform(Angles[i], layout.ArrowSize / 2, layout.ArrowSize / 2);
+            Canvas.SetLeft(receptors[i], layout.Center(i) - layout.ArrowSize / 2);
+            Canvas.SetTop(receptors[i], layout.Target - layout.ArrowSize / 2);
+        }
+        rail.Width = targetLine.Width = feedback.Width = combo.Width = cue.Width = width;
+        Canvas.SetTop(targetLine, layout.Target + layout.ArrowSize * .53);
+        Canvas.SetTop(feedback, field.Height * .36);
+        Canvas.SetTop(combo, field.Height * .36 + 44);
+        Canvas.SetTop(cue, field.Height * .67);
+        foreach (var pair in visible) Place(pair.Key.Note.Lane, pair.Value);
+    }
+
+    public void Render(double visualTime, double approach, double wallTime)
+    {
+        if (round is null || !layout.Ready || failed) return;
+        if (wallTime >= feedbackUntil) feedback.Text = "";
+        bool active = showStreakEffects && streak.Tier > 0;
+        double elapsed = wallTime - cueAt;
+        cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
+        rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;
+        approach = Math.Max(.15, approach);
+        while (nextVisible < round.Steps.Count && round.Steps[nextVisible].Note.Time <= visualTime + approach)
+        {
+            PlayStep step = round.Steps[nextVisible++];
+            if (step.State == StepState.Done) continue;
+            int lane = step.Note.Lane;
+            var visual = new Note
+            {
+                Head = NewArrow(lane, false),
+                Rotation = new RotateTransform(Angles[lane]),
+                Tail = step.Note.Tail.HasValue ? new Rectangle { Height = 1, Fill = ColorsByLane[lane], Opacity = .7 } : null
+            };
+            visual.Head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
+            if (visual.Tail is { } tail)
+            {
+                tail.RenderTransform = new TransformGroup { Children = { visual.TailScale, visual.TailMotion } };
+                notes.Children.Add(tail);
+            }
+            notes.Children.Add(visual.Head);
+            visible.Add(step, visual);
+            Place(lane, visual);
+        }
+        expired.Clear();
+        foreach (var (step, visual) in visible)
+        {
+            if (step.State == StepState.Done)
+            {
+                notes.Children.Remove(visual.Head);
+                if (visual.Tail is { } tail) notes.Children.Remove(tail);
+                expired.Add(step);
+                continue;
+            }
+            double center = step.State == StepState.Holding ? layout.Target : layout.NoteCenter(step.Note.Time - visualTime, approach);
+            visual.Motion.Y = center - layout.ArrowSize / 2;
+            if (step.Note.Tail is { } end)
+            {
+                visual.TailMotion.Y = center;
+                visual.TailScale.ScaleY = Math.Max(0, Math.Min(layout.Height + layout.ArrowSize, layout.NoteCenter(end - visualTime, approach)) - center);
+            }
+        }
+        foreach (var step in expired) visible.Remove(step);
+    }
+
+    public void SetPressed(int lane, bool pressed)
+    {
+        if (lane < 0 || lane >= 4 || down[lane] == pressed) return;
+        down[lane] = pressed;
+        receptors[lane].Fill = pressed && !failed ? ColorsByLane[lane] : Dark;
+        receptors[lane].StrokeThickness = pressed && !failed ? 4 : 3;
+    }
+
+    public void Judged(Judge judge, bool hold, bool streakEffects, double wallTime)
+    {
+        if (round is null || failed) return;
+        showStreakEffects = streakEffects;
+        feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
+        feedback.Foreground = judge switch
+        {
+            Judge.Miss => Brushes.HotPink,
+            Judge.Good => Brushes.LightSkyBlue,
+            Judge.Great => Brushes.SpringGreen,
+            Judge.Perfect => Brushes.Gold,
+            _ => Brushes.Aqua
+        };
+        feedbackUntil = wallTime + .62;
+        bool milestone = streak.Update(round.Combo);
+        string count = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
+        string timing = round.LastTimingError is double delta && Math.Abs(delta) >= .025
+            ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
+        combo.Text = string.Join("  /  ", new[] { count, timing }.Where(x => x.Length > 0));
+        combo.Foreground = streak.Tier == 0 ? Brushes.White : StreakColors[streak.Tier];
+        if (milestone)
+        {
+            cueAt = wallTime;
+            cue.Text = $"{streak.Milestone} STREAK";
+            cue.Foreground = rail.Fill = StreakColors[streak.Tier];
+        }
+        else if (streak.Tier == 0) cueAt = -1;
+        WriteScore();
+    }
+
+    public void MarkFailed()
+    {
+        failed = true;
+        notes.Children.Clear();
+        visible.Clear();
+        for (int i = 0; i < 4; i++) SetPressed(i, false);
+        feedback.Text = "STAGE FAILED";
+        feedback.Foreground = Brushes.HotPink;
+        combo.Text = "";
+        rail.Opacity = cue.Opacity = 0;
+        WriteScore();
+    }
+
+    public void Clear()
+    {
+        failed = false;
+        round = null;
+        nextVisible = 0;
+        notes.Children.Clear();
+        visible.Clear();
+        expired.Clear();
+        for (int i = 0; i < 4; i++) SetPressed(i, false);
+        combo.Text = feedback.Text = cue.Text = chart.Text = "";
+        streak.Update(0);
+        showStreakEffects = false;
+        rail.Opacity = cue.Opacity = 0;
+        cueAt = -1;
+        WriteScore();
+    }
+
+    private void WriteScore()
+    {
+        score.Text = (round?.Score ?? 0).ToString("0000000");
+        life.Value = round?.Life ?? .65;
+        life.Foreground = life.Value < .25 ? Brushes.HotPink : accent;
+    }
+
+    private void Place(int lane, Note note)
+    {
+        double size = layout.ArrowSize;
+        note.Head.Width = note.Head.Height = size;
+        note.Rotation.CenterX = note.Rotation.CenterY = size / 2;
+        Canvas.SetLeft(note.Head, layout.Center(lane) - size / 2);
+        if (note.Tail is not { } tail) return;
+        tail.Width = size * .34;
+        Canvas.SetLeft(tail, layout.Center(lane) - tail.Width / 2);
+    }
+
+    private static Path NewArrow(int lane, bool receptor) => new()
+    {
+        Data = Arrow,
+        Stretch = Stretch.Fill,
+        Fill = receptor ? Dark : ColorsByLane[lane],
+        Stroke = receptor ? ColorsByLane[lane] : Dark,
+        StrokeThickness = receptor ? 3 : 2.8
+    };
+
+    private static TextBlock Label(double size) => new()
+    {
+        FontSize = size,
+        FontWeight = FontWeights.Bold,
+        Foreground = Brushes.White,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        FontFamily = new FontFamily("Bahnschrift, Segoe UI")
+    };
+
+    private static Brush Paint(byte alpha, byte red, byte green, byte blue)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
+        brush.Freeze();
+        return brush;
+    }
+}

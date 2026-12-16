@@ -135,6 +135,7 @@ internal sealed class PlayStep(Step step)
     public Step Note { get; } = step;
     public StepState State { get; set; }
     public Judge Head { get; set; }
+    public double? TimingError { get; set; }
 }
 
 internal sealed class Round
@@ -145,6 +146,7 @@ internal sealed class Round
     public int Combo { get; private set; }
     public int BestCombo { get; private set; }
     public int Holds { get; private set; }
+    public double? LastTimingError { get; private set; }
     public double Life { get; private set; } = .65;
     public double Accuracy => Steps.Count == 0 ? 0 : Points / (double)(5 * Steps.Count);
     public int Score => (int)Math.Round(Accuracy * 1_000_000);
@@ -200,6 +202,7 @@ internal sealed class Round
         }
         if (best is null) return false;
         var judge = Timing(error);
+        best.TimingError = now - best.Note.Time;
         if (best.Note.Tail is not null)
         {
             best.State = StepState.Holding;
@@ -230,6 +233,7 @@ internal sealed class Round
     {
         if (step.State == StepState.Holding) holding[step.Note.Lane] = null;
         step.State = StepState.Done;
+        LastTimingError = judge == Judge.Miss ? null : step.TimingError;
         Counts[(int)judge]++;
         Points += judge switch { Judge.Marvelous or Judge.Perfect => 5, Judge.Great => 4, Judge.Good => 2, _ => 0 };
         if (judge == Judge.Miss) Combo = 0;

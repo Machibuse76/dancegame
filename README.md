@@ -30,6 +30,23 @@ Keyboard-emulating pads can send the arrow keys. XInput pads use D-pad or X/A/Y/
 
 For keyboard testing, tap the arrow keys to browse and select a chart, then press Enter to start and play with ← ↓ ↑ →. WASD mirrors the four lanes. Long left/right holds simulate the corresponding pad actions. Escape goes back, F11 toggles fullscreen, and Q quits. Tapping a key again requires releasing it first; Windows key-repeat is intentionally ignored during play.
 
+## Local two-player
+
+Choose **Players → 2 PLAYER** in Cabinet Options or press **F2** on Track Select. Both players share the song and video, but choose their own chart and have independent notes, timing, combo, score, and life. Either player can continue if the other fails. Left/right on Player 2's pad adjusts their chart; either player can change the song. For keyboard testing, P1 uses arrow keys or WASD and P2 uses **J/K/I/L** (left/down/up/right).
+
+For two USB game controllers, connect both and start with **2P input → AUTO**. The game selects two distinct controller slots from one input API to avoid counting the same pad twice. If Auto picks the wrong interface, use **XInput** or **USB Game Controllers**. **Swap pad assignments** flips the two sides. For two mats that both emulate the arrow keys, choose **Assign two USB keyboard pads** and step on each in turn. These Raw Input assignments last until the app closes and can be redone after unplugging. A legacy pad that sends plain numbered buttons can be mapped via **Map USB pad panels**; equivalent ports are mapped separately. Opposing-direction jumps still depend on the pad's hardware reporting both panels at once.
+
+This is two-player versus, not one-player Double or Pump's separate five-panel play style.
+
+## Cabinet session, calibration and records
+
+- **Calibrate timing:** Tap a panel in time with the audible clicks. The game measures a cabinet-wide timing correction; you can also adjust it manually in 5 ms steps. Positive values compensate for late input. Both players use the same setting.
+- **Scroll speed:** 0.5× to 3× changes arrow travel only. Song tempo and hit windows are unchanged. Judgments show early/late when the timing error is at least 25 ms.
+- **Neon Circuit:** The included original track now has three authored Basic, Difficult and Expert charts; MP3s without charts still use practice patterns.
+- **Three-song arcade set:** Enable it in Cabinet Options, then play three stages and choose each song between rounds. A failed round still counts toward the set. Final results add up each player's scores.
+- **Local records:** Cabinet Options lets players enter initials with the pad. Best score, clear and full-combo markers are saved per exact chart on this Windows account. The track picker shows the local best where an authored chart is available.
+- After 35 seconds of idle time at track select, a **Step to Start** screen appears. A panel or keyboard press returns to track select.
+
 ## Existing songs and charts
 
 Keep one folder per track under `Assets/Songs`, next to the executable or in the source checkout. An MP3 or PCM WAV is required. A `title.png`, `title.jpg` or `title.jpeg` is optional; other images cycle during play. An optional MP4 plays muted in the brighter, wider stage backdrop. Cabinet Options offers three background visibility levels. An unreadable MP4 falls back to the song images.

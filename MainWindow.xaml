@@ -127,6 +127,7 @@
           <StackPanel Grid.Row="2" Margin="0,12,0,0">
             <TextBlock x:Name="TrackTitle" Text="ARCADE MIX" FontSize="25" FontWeight="Black" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="TrackDetails" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <TextBlock x:Name="BestOnMenu" Style="{StaticResource Caption}" Foreground="#E4FF93" TextWrapping="Wrap" Margin="0,4,0,0"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -141,6 +142,7 @@
         <ListBox Grid.Row="1" x:Name="SongList" DisplayMemberPath="Name" AutomationProperties.Name="Track select"/>
         <StackPanel Grid.Row="2" Margin="0,13,0,13">
           <TextBlock Text="02   /   SELECT CHART" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+          <TextBlock x:Name="Player2ChartText" Visibility="Collapsed" FontSize="14" FontWeight="Bold" Foreground="#FBA5F1" Margin="0,0,0,3"/>
           <ListBox x:Name="DifficultyList" DisplayMemberPath="Label" AutomationProperties.Name="Difficulty"
                    MinHeight="42" MaxHeight="70" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                    ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
@@ -206,8 +208,11 @@
               </Viewbox>
               <TextBlock Grid.Row="1" x:Name="Feedback" FontSize="44" FontWeight="Black" FontStyle="Italic"
                          Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
-              <TextBlock Grid.Row="2" x:Name="Combo" FontSize="30" FontWeight="Black" Foreground="#EDF5FF"
-                         Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+              <StackPanel Grid.Row="2">
+                <TextBlock x:Name="Combo" FontSize="25" FontWeight="Black" Foreground="#EDF5FF"
+                           Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+                <TextBlock x:Name="TimingCue" FontSize="13" FontWeight="Bold" Foreground="#D8DCFA" TextAlignment="Center"/>
+              </StackPanel>
             </Grid>
             <Border x:Name="StreakBanner" Margin="22,0,22,19" Height="45" VerticalAlignment="Bottom"
                     Background="#E90E1939" BorderThickness="0,2" Opacity="0" IsHitTestVisible="False">
@@ -242,6 +247,16 @@
           </Border>
         </StackPanel>
       </Canvas>
+      <Grid x:Name="DuoOverlay" Visibility="Collapsed" ClipToBounds="True">
+        <Canvas x:Name="DuoSurface" UseLayoutRounding="False"/>
+        <Border VerticalAlignment="Center" HorizontalAlignment="Center" Background="#ED101630" BorderBrush="#8B87FF"
+                BorderThickness="2" CornerRadius="8" Padding="20,8" IsHitTestVisible="False">
+          <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Countdown}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+          </Style></Border.Style>
+          <TextBlock Text="{Binding Text, ElementName=Countdown}" FontSize="40" FontWeight="Black" FontStyle="Italic"/>
+        </Border>
+      </Grid>
     </Grid>
 
     <Grid Grid.Row="1" x:Name="Results" Visibility="Collapsed">
@@ -249,14 +264,27 @@
               Background="{StaticResource Steel}" BorderBrush="{StaticResource Stripe}" BorderThickness="3" CornerRadius="8" Padding="28">
         <StackPanel>
           <TextBlock x:Name="ResultsTitle" FontSize="21" FontWeight="Black" TextAlignment="Center" Foreground="#CBDBFF"/>
-          <TextBlock x:Name="Grade" FontSize="106" FontWeight="Black" FontStyle="Italic" TextAlignment="Center" Foreground="#CFFF63" Effect="{StaticResource PanelShadow}"/>
+          <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+            <TextBlock x:Name="Grade" FontSize="106" FontWeight="Black" FontStyle="Italic" TextAlignment="Center"
+                       Foreground="#CFFF63" Effect="{StaticResource PanelShadow}"/>
+          </Viewbox>
           <TextBlock x:Name="ResultsScore" FontSize="24" FontWeight="Bold" TextAlignment="Center"/>
           <TextBlock x:Name="ResultsJudges" FontSize="16" Foreground="#CBD5F9" TextAlignment="Center"
                      TextWrapping="Wrap" Margin="0,12,0,18"/>
-          <Button Content="TRACK SELECT  ›" HorizontalAlignment="Center" Click="OnBackClick"/>
+          <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" HorizontalAlignment="Center" Click="OnBackClick"/>
         </StackPanel>
       </Border>
     </Grid>
+    <Grid Grid.Row="1" x:Name="Attract" Visibility="Collapsed" Background="{StaticResource Cabinet}" MouseDown="OnWakeAttract">
+      <Rectangle Fill="{StaticResource CabinetGrid}" IsHitTestVisible="False"/>
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22">
+        <TextBlock Text="← ↓ ↑ →" FontSize="94" FontWeight="Black" Foreground="#71E7FF" TextAlignment="Center"/>
+        <TextBlock Text="STEP TO START" FontSize="52" FontWeight="Black" FontStyle="Italic" TextAlignment="Center"/>
+        <TextBlock x:Name="AttractHint" Text="FREE PLAY   /   SOLO OR LOCAL 2 PLAYER" FontSize="19" FontWeight="Bold"
+                   Foreground="#D9FF9D" TextAlignment="Center" Margin="0,10,0,0"/>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="TimingOverlay" Visibility="Collapsed" Background="#F2090F25"/>
     <Grid Grid.Row="1" x:Name="PadOptions" Visibility="Collapsed" Background="#EB090D21">
       <Border MaxWidth="630" Width="560" VerticalAlignment="Center" Background="#F0111735"
               CornerRadius="10" BorderBrush="{StaticResource Stripe}" BorderThickness="2" Padding="22">

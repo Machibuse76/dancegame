@@ -1,0 +1,58 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using PacDancegameDemo;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        var app = new App();
+        app.InitializeComponent();
+        var window = new MainWindow();
+        var root = (FrameworkElement)window.Content;
+        T Get<T>(string name) where T : class => (T)window.FindName(name);
+        Get<FrameworkElement>("Menu").Visibility = Visibility.Collapsed;
+        Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;
+        var field = Get<FrameworkElement>("FieldContrast");
+        var targets = Get<Canvas>("Receptors");
+        void Layout(Size size)
+        {
+            root.Measure(size);
+            root.Arrange(new Rect(new Point(0, 0), size));
+            root.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            root.UpdateLayout();
+        }
+
+        foreach (double width in new[] { 860d, 1024d, 1280d, 1920d })
+        {
+            var size = new Size(width, 720);
+            Layout(size);
+            Point origin = field.TranslatePoint(new Point(), root);
+            double fieldWidth = field.ActualWidth;
+            double[] xs = targets.Children.Cast<UIElement>().Select(Canvas.GetLeft).ToArray();
+            if (fieldWidth <= 0 || xs.Length != 4 || xs.Any(double.IsNaN))
+                throw new Exception("The WPF layout was not initialized.");
+            for (int i = 0; i < 20; i++)
+            {
+                Get<TextBlock>("StreakStatus").Text = i % 2 == 0 ? "NEXT 10" : "OVERDRIVE / 50";
+                Get<TextBlock>("StreakValue").Text = i % 2 == 0 ? "1" : "200";
+                Get<TextBlock>("Countdown").Text = i % 2 == 0 ? "" : "LEAVE STAGE?";
+                Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
+                Get<TextBlock>("PlayingTitle").Text = i % 2 == 0 ? "Track" : new string('W', 65);
+                Get<Border>("StreakBanner").Opacity = i % 2 == 0 ? 0 : 1;
+                Get<FrameworkElement>("BackdropVideo").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
+                Layout(size);
+                Point current = field.TranslatePoint(new Point(), root);
+                if (Math.Abs(field.ActualWidth - fieldWidth) > .001 || (current - origin).Length > .001 ||
+                    !xs.SequenceEqual(targets.Children.Cast<UIElement>().Select(Canvas.GetLeft)))
+                    throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
+            }
+            Console.WriteLine($"PASS Windows WPF stage at {width:0}px");
+        }
+        window.Close();
+        app.Shutdown();
+    }
+}

@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private readonly bool[] keyLane = new bool[4], padLane = new bool[4];
     private readonly Dictionary<PlayStep, NoteVisual> visible = new();
     private readonly List<PlayStep> retired = new();
+    private StageViewport stageViewport;
     private LaneLayout lanes;
     private readonly Streak streak = new();
     private readonly ScrollClock scrollClock = new();
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
 
     private sealed class NoteVisual
     {
+        public required int Lane { get; init; }
         public required System.Windows.Shapes.Path Head { get; init; }
         public RotateTransform Rotation { get; } = new();
         public TranslateTransform Motion { get; } = new();
@@ -105,12 +107,7 @@ public partial class MainWindow : Window
             if (DifficultyList.SelectedItem is { } selected) DifficultyList.ScrollIntoView(selected);
             RefreshTrackDetails();
         };
-        Field.SizeChanged += (_, e) => ResizePlayfield(e.NewSize);
-        Stage.SizeChanged += (_, e) =>
-        {
-            BackdropFrame.Width = e.NewSize.Width;
-            BackdropFrame.Height = e.NewSize.Height;
-        };
+        Stage.SizeChanged += (_, e) => UpdateStageViewport(e.NewSize);
         player.MediaOpened += (_, _) => PrepareRound();
         player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
         player.MediaEnded += (_, _) => FinishRound();
@@ -300,7 +297,7 @@ public partial class MainWindow : Window
         Groove.Foreground = Brushes.GreenYellow;
         Backdrop.Source = ReadImage(selectedSong.ImagePath);
         player.Open(new Uri(selectedSong.FilePath));
-        ResizePlayfield(Field.RenderSize);
+        UpdateStageViewport(Stage.RenderSize);
     }
 
     private void PrepareRound()
@@ -432,7 +429,7 @@ public partial class MainWindow : Window
                 Height = 1,
                 Fill = new SolidColorBrush(LaneColors[step.Note.Lane]) { Opacity = .70 }
             };
-            var visual = new NoteVisual { Head = head, Tail = tail };
+            var visual = new NoteVisual { Lane = step.Note.Lane, Head = head, Tail = tail };
             head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
             if (tail is not null)
             {
@@ -441,7 +438,7 @@ public partial class MainWindow : Window
             }
             Notes.Children.Add(head);
             visible.Add(step, visual);
-            SizeNote(step.Note.Lane, visual);
+            SizeNote(visual);
         }
 
         retired.Clear();
@@ -488,37 +485,55 @@ public partial class MainWindow : Window
         };
     }
 
-    private void SizeNote(int lane, NoteVisual visual)
+    private void SizeNote(NoteVisual visual)
     {
-        double x = lanes.Center(lane);
         double size = lanes.ArrowSize;
         visual.Head.Width = visual.Head.Height = size;
-        visual.Rotation.Angle = Angles[lane];
+        visual.Rotation.Angle = Angles[visual.Lane];
         visual.Rotation.CenterX = visual.Rotation.CenterY = size / 2;
-        Canvas.SetLeft(visual.Head, x - size / 2);
+        Canvas.SetLeft(visual.Head, stageViewport.NoteLeft(visual.Lane));
         if (visual.Tail is { } tail)
         {
             tail.Width = size * .34;
-            Canvas.SetLeft(tail, x - tail.Width / 2);
+            Canvas.SetLeft(tail, lanes.Center(visual.Lane) - tail.Width / 2);
         }
     }
 
-    private void ResizePlayfield(Size viewport)
+    private void UpdateStageViewport(Size size)
     {
-        lanes = new LaneLayout(viewport.Width, viewport.Height);
+        var viewport = new StageViewport(size.Width, size.Height);
+        if (viewport == stageViewport) return;
+        stageViewport = viewport;
+        BackdropFrame.Width = viewport.Width;
+        BackdropFrame.Height = viewport.Height;
+        FieldContrast.Width = viewport.BoardWidth;
+        FieldContrast.Height = viewport.BoardHeight;
+        Canvas.SetLeft(FieldContrast, viewport.BoardLeft);
+        Canvas.SetTop(FieldContrast, StageViewport.MarginY);
+        PositionHud(LeftHud, viewport.LeftHud);
+        PositionHud(RightHud, viewport.RightHud);
+
+        lanes = viewport.Lanes;
         if (!lanes.Ready) return;
-        double size = lanes.ArrowSize;
+        double arrowSize = lanes.ArrowSize;
         for (int i = 0; i < 4; i++)
         {
             var target = targets[i];
-            target.Width = target.Height = size;
-            target.RenderTransform = new RotateTransform(Angles[i], size / 2, size / 2);
-            Canvas.SetLeft(target, lanes.Center(i) - size / 2);
-            Canvas.SetTop(target, lanes.Target - size / 2);
+            target.Width = target.Height = arrowSize;
+            target.RenderTransform = new RotateTransform(Angles[i], arrowSize / 2, arrowSize / 2);
+            Canvas.SetLeft(target, viewport.NoteLeft(i));
+            Canvas.SetTop(target, lanes.Target - arrowSize / 2);
         }
         TargetLine.Width = lanes.Width;
-        Canvas.SetTop(TargetLine, lanes.Target + size * .52);
-        foreach (var (step, visual) in visible) SizeNote(step.Note.Lane, visual);
+        Canvas.SetTop(TargetLine, lanes.Target + arrowSize * .52);
+        foreach (var visual in visible.Values) SizeNote(visual);
+
+        void PositionHud(FrameworkElement hud, double x)
+        {
+            hud.Width = viewport.HudWidth;
+            Canvas.SetLeft(hud, x);
+            Canvas.SetTop(hud, StageViewport.MarginY + 12);
+        }
     }
 
     private void LightReceptors()

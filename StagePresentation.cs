@@ -11,6 +11,22 @@ internal readonly record struct LaneLayout(double Width, double Height)
     public double NoteCenter(double secondsToHit, double approach) => Target + secondsToHit * Speed(approach);
 }
 
+// Compute the board and side readouts from the window's stage viewport only.
+// No WPF DesiredSize, text width, song aspect ratio, or streak state enters here.
+internal readonly record struct StageViewport(double Width, double Height)
+{
+    public const double MarginX = 18, MarginY = 7, Gap = 10;
+    public const double BorderX = 3, BorderY = 1, MaxBoardWidth = 920;
+    public double HudWidth => Math.Min(Math.Clamp(Math.Floor(Width * .105), 108, 188), Math.Max(0, (Width - 2 * (MarginX + Gap)) / 3));
+    public double BoardWidth => Math.Max(0, Math.Min(MaxBoardWidth, Width - 2 * (MarginX + Gap + HudWidth)));
+    public double BoardHeight => Math.Max(0, Height - 2 * MarginY);
+    public double BoardLeft => (Width - BoardWidth) / 2;
+    public double LeftHud => BoardLeft - Gap - HudWidth;
+    public double RightHud => BoardLeft + BoardWidth + Gap;
+    public LaneLayout Lanes => new(Math.Max(0, BoardWidth - 2 * BorderX), Math.Max(0, BoardHeight - 2 * BorderY));
+    public double NoteLeft(int lane) => Lanes.Center(lane) - Lanes.ArrowSize / 2;
+}
+
 // Windows can repeat or slightly correct position samples between frames. Smooth only
 // the visual clock; judgement and score still use the actual audio position.
 internal sealed class ScrollClock

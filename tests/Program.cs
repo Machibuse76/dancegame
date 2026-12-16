@@ -234,4 +234,29 @@ Test("streak display uses judged steps, breaks on misses, and leaves the score a
     round.Advance(11.3);
     Check(streak.Count == 0 && round.BestCombo == 10 && round.Score == 833333);
 });
+Test("stage board is centered in the viewport with non-overlapping HUD and fixed margins", () =>
+{
+    foreach (double width in new[] { 860d, 1024d, 1280d, 1920d, 2560d })
+    {
+        var stage = new StageViewport(width, 660);
+        Near(stage.BoardLeft + stage.BoardWidth / 2, width / 2);
+        Near(stage.LeftHud + stage.HudWidth + StageViewport.Gap, stage.BoardLeft);
+        Near(stage.RightHud, stage.BoardLeft + stage.BoardWidth + StageViewport.Gap);
+        Check(stage.LeftHud >= StageViewport.MarginX && stage.RightHud + stage.HudWidth <= width - StageViewport.MarginX);
+        Check(stage.BoardWidth <= StageViewport.MaxBoardWidth && stage.Lanes.Ready);
+    }
+});
+Test("each note and its receptor share one lane anchor at any stage width", () =>
+{
+    foreach (double width in new[] { 860d, 1024d, 1280d, 1920d })
+    {
+        var stage = new StageViewport(width, 660);
+        double laneWidth = stage.Lanes.Width / 4;
+        for (int lane = 0; lane < 4; lane++)
+        {
+            Near(stage.NoteLeft(lane) + stage.Lanes.ArrowSize / 2, stage.Lanes.Center(lane));
+            if (lane > 0) Near(stage.NoteLeft(lane) - stage.NoteLeft(lane - 1), laneWidth);
+        }
+    }
+});
 Console.WriteLine($"{passed} timing, scoring, pad-control and presentation tests passed.");

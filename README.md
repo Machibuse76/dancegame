@@ -47,3 +47,5 @@ You can also adjust Practice BPM with +/− and the first beat with [ / ] before
 ## Timing checks
 
 Run `dotnet run --project tests/PacDancegame.TimingTests.csproj` for the chart parser, timing, hold, scoring, and USB input routing checks. For a Windows smoke test: launch the executable, play Neon Circuit, hit a jump and a hold, fail or finish a stage, then return to the menu. Verify controller input and audio timing on the actual cabinet separately.
+
+Windows-only layout smoke test: `dotnet run --project tests/windows/StageLayoutSmoke.csproj`. It exercises the actual WPF view at several widths, changing the score, streak banner, song title, and video visibility while checking that the playfield and all four receptors keep the same coordinates.

@@ -101,3 +101,23 @@ internal readonly record struct HoldTrailSlice(double Top, double Bottom, bool S
         return t - Math.Floor(t);
     }
 }
+
+internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }
+
+internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity)
+{
+    public static MilestoneFrame? At(int tier, double elapsed, bool enabled, bool animated)
+    {
+        if (!enabled || tier is < 1 or > 4 || !double.IsFinite(elapsed) || elapsed < 0) return null;
+        double duration = tier switch { 1 => .72, 2 => .92, 3 => 1.36, _ => 1.58 };
+        double progress = elapsed / duration;
+        if (progress >= 1) return null;
+        if (!animated) return new((MilestoneMotif)(tier - 1), .25, .64);
+        double fadeIn = Math.Clamp(progress / .15, 0, 1);
+        double fadeOut = Math.Clamp((1 - progress) / .41, 0, 1);
+        return new((MilestoneMotif)(tier - 1), progress, fadeIn * fadeOut * .84);
+    }
+
+    public static double EdgeWidth(double fieldWidth) =>
+        double.IsFinite(fieldWidth) ? Math.Clamp(fieldWidth * .095, 0, 54) : 0;
+}

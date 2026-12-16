@@ -38,6 +38,7 @@ internal sealed class DuoDeck
     private readonly Dictionary<PlayStep, Note> visible = new();
     private readonly List<PlayStep> expired = new();
     private readonly Streak streak = new();
+    private readonly MilestoneBurst streakBurst = new();
     private readonly Brush accent;
     private LaneLayout layout;
     private Round? round;
@@ -85,6 +86,7 @@ internal sealed class DuoDeck
         targetLine.Opacity = .65;
         field.Children.Add(targetLine);
         field.Children.Add(rail);
+        field.Children.Add(streakBurst);
         field.Children.Add(notes);
         field.Children.Add(targets);
         field.Children.Add(feedbackBurst);
@@ -125,8 +127,8 @@ internal sealed class DuoDeck
         scorePanel.Width = Math.Max(0, width * .39 - 12);
         Canvas.SetLeft(scorePanel, width * .61);
         Canvas.SetTop(scorePanel, 7);
-        notes.Width = targets.Width = field.Width;
-        notes.Height = targets.Height = field.Height;
+        notes.Width = targets.Width = streakBurst.Width = field.Width;
+        notes.Height = targets.Height = streakBurst.Height = field.Height;
         layout = new(field.Width, field.Height);
         double laneWidth = width / 4;
         for (int i = 0; i < 4; i++)
@@ -157,6 +159,7 @@ internal sealed class DuoDeck
         bool active = showStreakEffects && streak.Tier > 0;
         int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
         double elapsed = wallTime - cueAt;
+        streakBurst.Paint(streak.Tier, elapsed, active && cueAt >= 0);
         cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
         rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;
         approach = Math.Max(.15, approach);
@@ -225,7 +228,7 @@ internal sealed class DuoDeck
             cue.Text = $"{streak.Milestone} STREAK";
             cue.Foreground = rail.Fill = StreakColors[streak.Tier];
         }
-        else if (streak.Tier == 0) cueAt = -1;
+        else if (streak.Tier == 0) { cueAt = -1; streakBurst.Clear(); }
         WriteScore();
     }
 
@@ -239,6 +242,7 @@ internal sealed class DuoDeck
         feedback.Foreground = Brushes.HotPink;
         combo.Text = "";
         rail.Opacity = cue.Opacity = 0;
+        streakBurst.Clear();
         WriteScore();
     }
 
@@ -255,6 +259,7 @@ internal sealed class DuoDeck
         streak.Update(0);
         showStreakEffects = false;
         rail.Opacity = cue.Opacity = 0;
+        streakBurst.Clear();
         cueAt = -1;
         WriteScore();
     }

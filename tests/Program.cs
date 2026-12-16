@@ -589,4 +589,20 @@ Test("pad initials editor wraps letters and keeps its cursor in three slots", ()
     editor.Rotate(1);
     Check(editor.Cursor == 2 && editor.Character(2) == ' ' && editor.Initials == "B");
 });
+Test("streak milestones choose distinct effects and expire without strobing", () =>
+{
+    Check(MilestoneFrame.At(1, .22, true, true)?.Motif == MilestoneMotif.Sparks);
+    Check(MilestoneFrame.At(2, .22, true, true)?.Motif == MilestoneMotif.Lightning);
+    Check(MilestoneFrame.At(3, .22, true, true)?.Motif == MilestoneMotif.Fire);
+    Check(MilestoneFrame.At(4, .22, true, true)?.Motif == MilestoneMotif.Confetti);
+    Check(MilestoneFrame.At(3, .3, false, true) is null &&
+          MilestoneFrame.At(0, .3, true, true) is null &&
+          MilestoneFrame.At(4, -.1, true, true) is null &&
+          MilestoneFrame.At(4, 2, true, true) is null);
+    Check(MilestoneFrame.At(3, .3, true, false) == MilestoneFrame.At(3, .8, true, false));
+    var flame = MilestoneFrame.At(3, .25, true, true)!.Value;
+    Check(MilestoneFrame.At(3, 0, true, true)!.Value.Opacity < flame.Opacity &&
+          MilestoneFrame.At(3, 1.32, true, true)!.Value.Opacity < flame.Opacity);
+    Check(MilestoneFrame.EdgeWidth(280) < 28 && MilestoneFrame.EdgeWidth(1200) == 54);
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

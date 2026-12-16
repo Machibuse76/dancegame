@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private StageViewport stageViewport;
     private LaneLayout lanes;
     private readonly Streak streak = new();
+    private readonly MilestoneBurst streakBurst = new();
     private readonly ScrollClock scrollClock = new();
     private double streakCueStart = -1;
     private bool streakEffects = true;
@@ -86,6 +87,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Field.Children.Insert(Field.Children.IndexOf(Notes), streakBurst);
         InitializeSongWheel();
         InitializeArcade();
         Footer.Text = MenuControls;
@@ -409,6 +411,7 @@ public partial class MainWindow : Window
         if (streak.Tier == 0)
         {
             streakCueStart = -1;
+            streakBurst.Clear();
             StreakRail.Opacity = StreakBanner.Opacity = 0;
         }
         else if (milestone)
@@ -423,10 +426,12 @@ public partial class MainWindow : Window
     {
         if (!streakEffects || streak.Tier == 0)
         {
+            streakBurst.Clear();
             StreakRail.Opacity = StreakBanner.Opacity = 0;
             return;
         }
         double elapsed = Math.Max(0, wall - streakCueStart);
+        streakBurst.Paint(streak.Tier, elapsed, streakCueStart >= 0);
         // A single eased highlight, not a repeating flash or a stage transform.
         double fade = Math.Clamp(1 - elapsed / 1.05, 0, 1);
         StreakRail.Opacity = .34 + streak.Tier * .09 + .24 * fade * fade;

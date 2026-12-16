@@ -26,6 +26,35 @@ internal static class Program
             root.UpdateLayout();
         }
 
+        Get<FrameworkElement>("Menu").Visibility = Visibility.Visible;
+        Get<FrameworkElement>("Stage").Visibility = Visibility.Collapsed;
+        foreach (double width in new[] { 860d, 1280d, 1920d })
+        {
+            foreach (bool duo in new[] { false, true })
+            {
+                Get<ColumnDefinition>("Player2DifficultyColumn").Width = duo ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+                Get<Border>("P2DifficultyCard").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
+                Get<TextBlock>("P1DifficultyName").Text = "SUPER EXTRA CHALLENGE";
+                Get<TextBlock>("P2DifficultyName").Text = "DIFFICULT";
+                Layout(new Size(width, width == 860 ? 570 : 720));
+                CheckChartLabel("P1");
+                if (duo) CheckChartLabel("P2");
+            }
+        }
+
+        void CheckChartLabel(string player)
+        {
+            var label = Get<TextBlock>(player + "DifficultyName");
+            var box = Get<Viewbox>(player + "ChartNameBox");
+            var visible = label.TransformToAncestor(box).TransformBounds(new Rect(label.RenderSize));
+            if (visible.Width <= 0 || visible.Height <= 10 ||
+                visible.Right > box.ActualWidth + 1 || visible.Bottom > box.ActualHeight + 1)
+                throw new Exception($"Chart label does not fit the {player} card.");
+        }
+        Console.WriteLine("PASS Windows WPF chart cards fit at compact and wide widths.");
+
+        Get<FrameworkElement>("Menu").Visibility = Visibility.Collapsed;
+        Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;
         foreach (double width in new[] { 860d, 1024d, 1280d, 1920d })
         {
             var size = new Size(width, 720);

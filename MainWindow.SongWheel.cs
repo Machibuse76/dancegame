@@ -5,7 +5,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using PacDancegameDemo.Models;
-using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace PacDancegameDemo;
 
@@ -84,22 +83,52 @@ public partial class MainWindow
         return image;
     }
 
-    private void RefreshMeter()
+    private int player1Index = -1;
+    private Chart? SelectedChart => ChartAt(player1Index);
+    private Chart? ChartAt(int index) => index >= 0 && index < charts.Count ? charts[index] : null;
+
+    private void OnChartArrow(object sender, RoutedEventArgs e)
     {
-        DifficultyMeter.Children.Clear();
-        if (DifficultyList.SelectedItem is not Chart chart) return;
-        int range = practice ? 3 : 20;
-        int active = Math.Clamp(practice ? DifficultyList.SelectedIndex + 1 : chart.Meter, 0, range);
-        if (active == 0) return;
-        for (int i = 0; i < range; i++)
-            DifficultyMeter.Children.Add(new Rectangle
-            {
-                Width = 5, Height = 10, Margin = new Thickness(1, 0, 0, 0),
-                RadiusX = 1.2, RadiusY = 1.2,
-                Fill = i < active ? Brushes.Gold : Brushes.Transparent,
-                Stroke = i < active ? Brushes.Gold : Brushes.MediumOrchid, StrokeThickness = 1
-            });
-        AutomationProperties.SetName(DifficultyMeter, practice ? $"Practice difficulty {active} of {range}" : $"Chart level {chart.Meter}");
+        if (sender is not Button { Tag: string tag } || tag.Split(':') is not [var player, var move]) return;
+        lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        MoveChart(player == "2" ? 2 : 1, move == "-1" ? -1 : 1);
+    }
+
+    private void MoveChart(int player, int move)
+    {
+        if (!TrackSelectOpen || charts.Count == 0 || (player == 2 && !duo)) return;
+        if (player == 2)
+            player2Index = Math.Clamp(player2Index + move, 0, charts.Count - 1);
+        else
+        {
+            player1Index = Math.Clamp(player1Index + move, 0, charts.Count - 1);
+            RefreshTrackDetails();
+        }
+        UpdateArcadeMenu();
+    }
+
+    private void RefreshChartCards()
+    {
+        Player2DifficultyColumn.Width = duo ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        P2DifficultyCard.Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
+        Paint(player1Index, P1DifficultyName, P1ChartLevel, P1ChartMeter, P1ChartHint, P1ChartBack, P1ChartNext, "P1");
+        if (duo)
+            Paint(player2Index, P2DifficultyName, P2ChartLevel, P2ChartMeter, P2ChartHint, P2ChartBack, P2ChartNext, "P2");
+
+        void Paint(int index, TextBlock name, TextBlock level, ProgressBar meter, TextBlock hint, Button back, Button next, string player)
+        {
+            var chart = ChartAt(index);
+            name.Text = chart is { Name.Length: > 0 } ? chart.Name.ToUpperInvariant() : chart is null ? "NO CHART" : "CUSTOM";
+            int? rating = chart?.Meter > 0 ? chart.Meter : practice && chart is not null ? index + 1 : null;
+            level.Text = rating is int value ? value.ToString() : "—";
+            meter.Maximum = practice ? 3 : 20;
+            meter.Value = Math.Clamp(rating ?? 0, 0, meter.Maximum);
+            hint.Text = chart is null ? $"{player} DIFFICULTY" :
+                $"{player} {(practice ? "PRACTICE" : "DIFFICULTY")}  •  {index + 1}/{charts.Count}";
+            AutomationProperties.SetName(meter, rating is int rank ? $"{player} difficulty level {rank}" : $"{player} difficulty unrated");
+            back.IsEnabled = index > 0;
+            next.IsEnabled = index >= 0 && index < charts.Count - 1;
+        }
     }
 
     private void PreviewSong()

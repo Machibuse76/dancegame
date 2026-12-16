@@ -55,7 +55,7 @@ public partial class MainWindow : Window
     private SongItem? selectedSong;
     private IReadOnlyList<Chart> charts = [];
     private Round? round;
-    private bool practice, inStage, started, initializing, fullScreen = true;
+    private bool practice, inStage, started, fullScreen = true;
     private double duration, feedbackUntil, approach, lastBackdrop = -1;
     private int nextVisible;
     private readonly Pad pads = new();
@@ -99,12 +99,6 @@ public partial class MainWindow : Window
             targets[i] = ComicArt.NewArrow(i, receptor: true);
             Receptors.Children.Add(targets[i]);
         }
-        DifficultyList.SelectionChanged += (_, _) =>
-        {
-            if (DifficultyList.SelectedItem is { } selected) DifficultyList.ScrollIntoView(selected);
-            RefreshTrackDetails();
-            if (!initializing) { RefreshMeter(); RefreshRecord(); }
-        };
         Stage.SizeChanged += (_, e) => { UpdateStageViewport(e.NewSize); ResizeDuo(e.NewSize); };
         player.MediaOpened += (_, _) => PrepareRound();
         player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
@@ -171,7 +165,7 @@ public partial class MainWindow : Window
         librarySongs = songs;
         songIndex = songs.Count > 1 ? 1 : songs.Count - 1;
         if (songIndex >= 0) SelectTrack();
-        else SyncWheel();
+        else { SyncWheel(); RefreshChartCards(); }
         if (songs.Count == 0)
         {
             StartButton.IsEnabled = false;
@@ -232,7 +226,6 @@ public partial class MainWindow : Window
         Cover.Source = ReadImage(song.ImagePath);
         practice = song.ChartPath is null && !song.IsDemo;
         settings = new() { Bpm = song.PracticeBpm, FirstBeatSeconds = song.FirstBeat };
-        initializing = true;
         try
         {
             hookTags = default;
@@ -241,22 +234,19 @@ public partial class MainWindow : Window
             charts = song.IsDemo ? Showcase.Charts : practice
                 ? PracticeNames.Select(n => new Chart(n, 0, settings.Bpm, [])).ToArray()
                 : Charts.ReadSm(simfile!);
-            DifficultyList.ItemsSource = charts;
-            DifficultyList.SelectedIndex = practice ? 1 : 0;
-            player2Index = Math.Max(0, DifficultyList.SelectedIndex);
-            StartButton.IsEnabled = true;
+            player1Index = charts.Count == 0 ? -1 : (practice ? Math.Min(1, charts.Count - 1) : 0);
+            player2Index = player1Index;
+            StartButton.IsEnabled = SelectedChart is not null;
             MenuHint.Text = practice && !song.IsDemo ? "+ / −  BPM   •   [ / ]  FIRST BEAT (25 ms)" : "STEP ON THE BEAT";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {
             charts = [];
-            DifficultyList.ItemsSource = charts;
+            player1Index = player2Index = -1;
             StartButton.IsEnabled = false;
             MenuHint.Text = ex.Message;
         }
-        finally { initializing = false; }
         RefreshTrackDetails();
-        RefreshMeter();
         SyncWheel();
         UpdateArcadeMenu();
         PreviewSong();
@@ -264,10 +254,10 @@ public partial class MainWindow : Window
 
     private void RefreshTrackDetails()
     {
-        if (initializing || selectedSong is null) return;
+        if (selectedSong is null) return;
         TrackDetails.Text = selectedSong.IsDemo ? "AUTHORED SHOWCASE   /   120 BPM   /   3 CHARTS"
             : practice ? $"PRACTICE   /   {settings.Bpm:0.##} BPM   /   FIRST BEAT {settings.FirstBeatSeconds:0.000} s"
-            : DifficultyList.SelectedItem is Chart chart ? $"STEP CHART   /   STARTS AT {chart.Bpm:0.##} BPM   /   {chart.Steps.Count} NOTES"
+            : SelectedChart is Chart chart ? $"STEP CHART   /   STARTS AT {chart.Bpm:0.##} BPM   /   {chart.Steps.Count} NOTES"
             : "CHART UNAVAILABLE";
     }
 
@@ -276,7 +266,7 @@ public partial class MainWindow : Window
 
     private void BeginRound()
     {
-        if (inStage || Results.IsVisible || selectedSong is null || DifficultyList.SelectedItem is not Chart) return;
+        if (inStage || Results.IsVisible || selectedSong is null || SelectedChart is not Chart) return;
         preview.Stop();
         announcer.Stop(newStage: true);
         LoadCallouts();
@@ -303,7 +293,7 @@ public partial class MainWindow : Window
         ModeBadge.Text = "IN PLAY";
         Footer.Text = StageControls;
         PlayingTitle.Text = selectedSong.Name;
-        PlayingChart.Text = ((Chart)DifficultyList.SelectedItem).Label;
+        PlayingChart.Text = SelectedChart!.Label;
         Score.Text = "0000000";
         Combo.Text = Feedback.Text = TimingCue.Text = "";
         Countdown.Text = "LOADING";
@@ -319,9 +309,9 @@ public partial class MainWindow : Window
 
     private void PrepareRound()
     {
-        if (!inStage || round is not null || DifficultyList.SelectedItem is not Chart chart || !player.NaturalDuration.HasTimeSpan) return;
+        if (!inStage || round is not null || SelectedChart is not Chart chart || !player.NaturalDuration.HasTimeSpan) return;
         duration = player.NaturalDuration.TimeSpan.TotalSeconds;
-        int chartIndex = Math.Max(0, DifficultyList.SelectedIndex);
+        int chartIndex = Math.Max(0, player1Index);
         var actual = ResolveChart(chart, chartIndex, duration);
         if (actual.Steps.Count == 0) { ShowProblem("There are no playable notes within the audio. Check the chart offset or track length."); return; }
         chartKey1 = selectedSong is null ? null : ScoreStore.ChartKey(selectedSong.FilePath, actual);
@@ -1170,8 +1160,7 @@ public partial class MainWindow : Window
     private void Navigate(int lane)
     {
         if (lane is 1 or 2) MoveWheel(lane == 1 ? 1 : -1);
-        else if (lane is 0 or 3 && charts.Count > 0)
-            DifficultyList.SelectedIndex = Math.Clamp(DifficultyList.SelectedIndex + (lane == 0 ? -1 : 1), 0, charts.Count - 1);
+        else if (lane is 0 or 3) MoveChart(1, lane == 0 ? -1 : 1);
     }
 
     private void CycleBackdrop(double now)

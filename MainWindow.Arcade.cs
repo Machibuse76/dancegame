@@ -93,18 +93,18 @@ public partial class MainWindow
         secondPhysical = 0;
         floorMenu.Reset(UiMask);
         secondMenu.Reset(Floor.Right); // Require a neutral frame after switching pad assignments.
-        player2Index = Math.Max(0, DifficultyList.SelectedIndex);
+        player2Index = Math.Max(0, player1Index);
         UpdateArcadeMenu();
     }
 
     private void UpdateArcadeMenu()
     {
         if (!Menu.IsVisible) return;
+        RefreshChartCards();
         if (duo)
         {
-            string label = charts.Count > 0 ? charts[Math.Clamp(player2Index, 0, charts.Count - 1)].Label : "—";
             string controllers = $"{(currentPair.Player1 is null ? "—" : "P1")} / {(currentPair.Player2 is null ? "—" : "P2")}";
-            Player2ChartText.Text = $"P2 CHART  {label}    /    PADS  {controllers}";
+            Player2ChartText.Text = $"← → CHANGE YOUR CHART    /    PADS  {controllers}";
         }
         else Player2ChartText.Text = arcade is not null ? "P2 CAN JOIN BETWEEN SETS" :
             currentPair is { Player1: not null, Player2: not null } ? "P2  /  STEP ON SECOND PAD TO JOIN" : "P2  /  CONNECT SECOND PAD OR PRESS J, K, I, L";
@@ -117,7 +117,7 @@ public partial class MainWindow
 
     private void RefreshRecord()
     {
-        if (selectedSong is null || practice || DifficultyList.SelectedItem is not Chart current)
+        if (selectedSong is null || practice || SelectedChart is not Chart current)
         {
             BestOnMenu.Text = "";
             return;
@@ -309,11 +309,7 @@ public partial class MainWindow
                 else if (lane == 3) ToMenu();
             }
             else if (PadOptions.IsVisible) NavigateOptions(lane);
-            else if (Menu.IsVisible && charts.Count > 0 && lane is 0 or 3)
-            {
-                player2Index = Math.Clamp(player2Index + (lane == 0 ? -1 : 1), 0, charts.Count - 1);
-                UpdateArcadeMenu();
-            }
+            else if (Menu.IsVisible && lane is 0 or 3) MoveChart(2, lane == 0 ? -1 : 1);
             else if (Menu.IsVisible && lane is 1 or 2) Navigate(lane);
         }
     }

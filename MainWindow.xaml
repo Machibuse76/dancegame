@@ -105,6 +105,24 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="MiniChartButton" TargetType="Button">
+      <Setter Property="Width" Value="27"/><Setter Property="Margin" Value="2,0,0,1"/>
+      <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#FFF7DF"/>
+      <Setter Property="Focusable" Value="False"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonFace" CornerRadius="5" Background="#603D84">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonFace" Property="Background" Value="#9C5798"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonFace" Property="Opacity" Value=".27"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="#F4CDED"/>
@@ -243,17 +261,68 @@
           </Button>
           </Grid>
         </Border>
-        <StackPanel Grid.Row="2" Margin="0,8,0,8">
-          <DockPanel Margin="0,0,0,3">
-            <StackPanel x:Name="DifficultyMeter" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-            <TextBlock Text="02   /   SELECT CHART" Style="{StaticResource Caption}"/>
-          </DockPanel>
-          <TextBlock x:Name="Player2ChartText" Text="P2  /  STEP IN TO JOIN" FontSize="13" FontWeight="Bold" Foreground="#FBA5F1" Margin="0,0,0,3"/>
-          <ListBox x:Name="DifficultyList" DisplayMemberPath="Label" AutomationProperties.Name="Difficulty"
-                   MinHeight="38" MaxHeight="47" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                   ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-          </ListBox>
+        <StackPanel Grid.Row="2" Margin="0,7,0,7">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="Player2DifficultyColumn" Width="0"/></Grid.ColumnDefinitions>
+            <Border x:Name="P1DifficultyCard" Grid.Column="0" CornerRadius="13"
+                    BorderThickness="3" BorderBrush="#5FF4E4" Background="#241845">
+              <Grid Margin="9,4">
+                <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="43"/><RowDefinition Height="6"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                <DockPanel Grid.ColumnSpan="2">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="P1ChartBack" Content="◀" Tag="1:-1" Style="{StaticResource MiniChartButton}" Click="OnChartArrow"
+                            AutomationProperties.Name="Player 1 previous difficulty"/>
+                    <Button x:Name="P1ChartNext" Content="▶" Tag="1:1" Style="{StaticResource MiniChartButton}" Click="OnChartArrow"
+                            AutomationProperties.Name="Player 1 next difficulty"/>
+                  </StackPanel>
+                  <TextBlock x:Name="P1ChartHint" VerticalAlignment="Center" Text="P1 DIFFICULTY" Foreground="#5FF4E4"
+                             Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <Viewbox x:Name="P1ChartNameBox" Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,5,0">
+                  <TextBlock x:Name="P1DifficultyName" Text="NO CHART" FontFamily="{StaticResource ComicFont}" FontSize="36"
+                             FontStyle="Italic" FontWeight="Black" Foreground="#FFF6E0" Effect="{StaticResource PanelShadow}"/>
+                </Viewbox>
+                <Border Grid.Row="1" Grid.Column="1" Background="#5FF4E4" CornerRadius="8" Margin="0,1,0,3">
+                  <Viewbox StretchDirection="DownOnly" Margin="3">
+                    <TextBlock x:Name="P1ChartLevel" Text="—" FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontSize="28" Foreground="#251438"/>
+                  </Viewbox>
+                </Border>
+                <ProgressBar x:Name="P1ChartMeter" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,1,0,0"
+                             Foreground="#5FF4E4" Background="#423453" Maximum="20" IsHitTestVisible="False"/>
+              </Grid>
+            </Border>
+            <Border x:Name="P2DifficultyCard" Visibility="Collapsed" Grid.Column="1" Margin="7,0,0,0" CornerRadius="13"
+                    BorderThickness="3" BorderBrush="#FF9ECC" Background="#381636">
+              <Grid Margin="9,4">
+                <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="43"/><RowDefinition Height="6"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                <DockPanel Grid.ColumnSpan="2">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="P2ChartBack" Content="◀" Tag="2:-1" Style="{StaticResource MiniChartButton}" Click="OnChartArrow"
+                            AutomationProperties.Name="Player 2 previous difficulty"/>
+                    <Button x:Name="P2ChartNext" Content="▶" Tag="2:1" Style="{StaticResource MiniChartButton}" Click="OnChartArrow"
+                            AutomationProperties.Name="Player 2 next difficulty"/>
+                  </StackPanel>
+                  <TextBlock x:Name="P2ChartHint" VerticalAlignment="Center" Text="P2 DIFFICULTY" Foreground="#FF9ECC"
+                             Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <Viewbox x:Name="P2ChartNameBox" Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,5,0">
+                  <TextBlock x:Name="P2DifficultyName" Text="NO CHART" FontFamily="{StaticResource ComicFont}" FontSize="36"
+                             FontStyle="Italic" FontWeight="Black" Foreground="#FFF6E0" Effect="{StaticResource PanelShadow}"/>
+                </Viewbox>
+                <Border Grid.Row="1" Grid.Column="1" Background="#FF9ECC" CornerRadius="8" Margin="0,1,0,3">
+                  <Viewbox StretchDirection="DownOnly" Margin="3">
+                    <TextBlock x:Name="P2ChartLevel" Text="—" FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontSize="28" Foreground="#251438"/>
+                  </Viewbox>
+                </Border>
+                <ProgressBar x:Name="P2ChartMeter" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,1,0,0"
+                             Foreground="#FF9ECC" Background="#423453" Maximum="20" IsHitTestVisible="False"/>
+              </Grid>
+            </Border>
+          </Grid>
+          <TextBlock x:Name="Player2ChartText" Text="P2  /  STEP IN TO JOIN" FontSize="13" FontWeight="Bold"
+                     Foreground="#FBA5F1" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <Grid Grid.Row="3">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

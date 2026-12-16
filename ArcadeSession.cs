@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace PacDancegameDemo;
 
-internal sealed record ArcadePlayerResult(string Chart, int Score, int BestCombo, bool Cleared, bool FullCombo);
+internal sealed record ArcadePlayerResult(string Chart, int Score, int BestCombo, bool Cleared, bool FullCombo, string? Grade = null);
 internal sealed record ArcadeStageResult(int Number, string Song, IReadOnlyList<ArcadePlayerResult> Players);
 
 /// <summary>A set of player-selected stages. A failed song still uses one stage.</summary>
@@ -50,7 +50,7 @@ internal sealed class ArcadeSession
 
 /// <summary>The initials of the best score, and the best combo/awards achieved on any run.</summary>
 internal sealed record ScoreRecord(
-    string Song, string Chart, string Initials, int Score, int BestCombo, bool Cleared, bool FullCombo);
+    string Song, string Chart, string Initials, int Score, int BestCombo, bool Cleared, bool FullCombo, string? Grade = null);
 
 internal sealed class ScoreStore
 {
@@ -103,6 +103,13 @@ internal sealed class ScoreStore
         return Convert.ToHexString(SHA256.HashData(bytes.GetBuffer().AsSpan(0, (int)bytes.Length)));
     }
 
+    private static readonly string[] Grades = ["E", "D", "C", "B", "A", "AA", "AAA"];
+    private static string? BestGrade(string? prior, string? latest)
+    {
+        int rank = Math.Max(Array.IndexOf(Grades, prior), Array.IndexOf(Grades, latest));
+        return rank < 0 ? null : Grades[rank];
+    }
+
     public ScoreRecord? Get(string key) => records.GetValueOrDefault(key);
 
     public ScoreRecord Submit(string key, string song, ArcadePlayerResult result, string? initials)
@@ -118,7 +125,8 @@ internal sealed class ScoreStore
             Math.Max(Math.Max(0, result.Score), prior?.Score ?? 0),
             Math.Max(Math.Max(0, result.BestCombo), prior?.BestCombo ?? 0),
             result.Cleared || prior?.Cleared == true,
-            (result.Cleared && result.FullCombo) || prior?.FullCombo == true);
+            (result.Cleared && result.FullCombo) || prior?.FullCombo == true,
+            BestGrade(prior?.Grade, result.Grade));
 
         if (prior != next || !LastSaveSucceeded)
         {

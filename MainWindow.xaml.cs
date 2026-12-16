@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private static readonly double[] Angles = [-90, 180, 0, 90];
 
     private readonly MediaPlayer player = new();
-    private readonly MediaPlayer preview = new();
     private readonly CalloutPlayer announcer = new();
     private CalloutLibrary callouts = new([]);
     private bool settlingResults;
@@ -100,12 +99,11 @@ public partial class MainWindow : Window
             targets[i] = ComicArt.NewArrow(i, receptor: true);
             Receptors.Children.Add(targets[i]);
         }
-        SongList.SelectionChanged += (_, _) => SelectTrack();
         DifficultyList.SelectionChanged += (_, _) =>
         {
             if (DifficultyList.SelectedItem is { } selected) DifficultyList.ScrollIntoView(selected);
             RefreshTrackDetails();
-            if (!initializing) RefreshRecord();
+            if (!initializing) { RefreshMeter(); RefreshRecord(); }
         };
         Stage.SizeChanged += (_, e) => { UpdateStageViewport(e.NewSize); ResizeDuo(e.NewSize); };
         player.MediaOpened += (_, _) => PrepareRound();
@@ -127,6 +125,7 @@ public partial class MainWindow : Window
                     if (!round.Failed) round.Release(i, JudgeNow());
                     if (secondRound is { Failed: false } two) two.Release(i, JudgeNow());
                 }
+            preview.Stop();
             ClearInputs();
             secondKeys.Clear();
             secondPhysical = 0;
@@ -138,13 +137,14 @@ public partial class MainWindow : Window
             stageInputLock = true;
             exitCandidate = false;
         };
+        Activated += (_, _) => PreviewSong();
         Closed += (_, _) =>
         {
             CompositionTarget.Rendering -= Render;
             inStage = false;
             announcer.Stop();
             player.Close();
-            preview.Close();
+            preview.Stop();
             BackdropVideo.Close();
         };
     }
@@ -168,8 +168,10 @@ public partial class MainWindow : Window
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        SongList.ItemsSource = songs;
-        SongList.SelectedIndex = songs.Count > 1 ? 1 : songs.Count - 1;
+        librarySongs = songs;
+        songIndex = songs.Count > 1 ? 1 : songs.Count - 1;
+        if (songIndex >= 0) SelectTrack();
+        else SyncWheel();
         if (songs.Count == 0)
         {
             StartButton.IsEnabled = false;
@@ -222,19 +224,23 @@ public partial class MainWindow : Window
 
     private void SelectTrack()
     {
-        if (SongList.SelectedItem is not SongItem song || inStage) return;
+        if (songIndex < 0 || songIndex >= librarySongs.Count || inStage) return;
+        var song = librarySongs[songIndex];
         selectedSong = song;
         TrackTitle.Text = song.Name;
-        TrackIndex.Text = $"{SongList.SelectedIndex + 1:00} / {SongList.Items.Count:00}";
+        TrackIndex.Text = $"{songIndex + 1:00} / {librarySongs.Count:00}";
         Cover.Source = ReadImage(song.ImagePath);
         practice = song.ChartPath is null && !song.IsDemo;
         settings = new() { Bpm = song.PracticeBpm, FirstBeatSeconds = song.FirstBeat };
         initializing = true;
         try
         {
+            hookTags = default;
+            string? simfile = song.ChartPath is { } chartFile ? File.ReadAllText(chartFile) : null;
+            if (simfile is not null) hookTags = AttractPreview.FromSimfile(simfile);
             charts = song.IsDemo ? Showcase.Charts : practice
                 ? PracticeNames.Select(n => new Chart(n, 0, settings.Bpm, [])).ToArray()
-                : Charts.ReadSm(File.ReadAllText(song.ChartPath!));
+                : Charts.ReadSm(simfile!);
             DifficultyList.ItemsSource = charts;
             DifficultyList.SelectedIndex = practice ? 1 : 0;
             player2Index = Math.Max(0, DifficultyList.SelectedIndex);
@@ -250,6 +256,8 @@ public partial class MainWindow : Window
         }
         finally { initializing = false; }
         RefreshTrackDetails();
+        RefreshMeter();
+        SyncWheel();
         UpdateArcadeMenu();
         PreviewSong();
     }
@@ -263,22 +271,13 @@ public partial class MainWindow : Window
             : "CHART UNAVAILABLE";
     }
 
-    private void PreviewSong()
-    {
-        preview.Close();
-        if (selectedSong is null || selectedSong.IsDemo || !Menu.IsVisible || Attract.IsVisible) return;
-        preview.Volume = .35;
-        preview.Open(new Uri(selectedSong.FilePath));
-        preview.Play();
-    }
-
     private void OnStartClick(object sender, RoutedEventArgs e) => BeginRound();
     private void OnBackClick(object sender, RoutedEventArgs e) => AdvanceFromResults();
 
     private void BeginRound()
     {
         if (inStage || Results.IsVisible || selectedSong is null || DifficultyList.SelectedItem is not Chart) return;
-        preview.Close();
+        preview.Stop();
         announcer.Stop(newStage: true);
         LoadCallouts();
         settlingResults = false;
@@ -343,6 +342,7 @@ public partial class MainWindow : Window
         RouteSecondMenu();
         PollCalibrationCancel();
         UpdateAttract();
+        preview.Tick(interfaceClock.Elapsed.TotalSeconds);
         if (inStage) LightReceptors();
         if (!inStage || round is null || confirmingExit) return;
         if (!started && preRoll.Elapsed.TotalSeconds >= 3)
@@ -644,6 +644,7 @@ public partial class MainWindow : Window
                 default: return;
             }
             RefreshTrackDetails();
+            SyncWheel();
             e.Handled = true;
         }
     }
@@ -706,6 +707,7 @@ public partial class MainWindow : Window
             return;
         }
         (int Mask, bool Start, bool Back) selected;
+        DeviceFrame? waitingSecond = null;
         if (duo) selected = ReadDuoPads(xbox, devices);
         else
         {
@@ -713,6 +715,17 @@ public partial class MainWindow : Window
             int mapped = devices.Where(GenericMapped).Select(GenericMask).FirstOrDefault(m => m != 0);
             int automatic = devices.Where(d => !GenericMapped(d)).Select(GenericMask).FirstOrDefault(m => m != 0);
             selected = (mapped != 0 ? mapped : x.Directions != 0 ? x.Directions : automatic, x.Start, x.Back);
+            if (Menu.IsVisible)
+            {
+                var frames = PadFrames(xbox, devices, []);
+                var discovered = DuoRouting.Pick(frames, inputMode, null, null, swapped);
+                if (discovered != currentPair) { currentPair = discovered; UpdateArcadeMenu(); }
+                if (currentPair.Read(1, frames) is { } first && currentPair.Read(2, frames) is { } second)
+                {
+                    selected = (first.Directions, first.Start, first.Back);
+                    waitingSecond = second;
+                }
+            }
         }
         int mask = IsActive ? selected.Mask : 0;
         bool startEdge = selected.Start && !previousStart, backEdge = selected.Back && !previousBack;
@@ -720,7 +733,21 @@ public partial class MainWindow : Window
         previousBack = selected.Back;
         bool unboundButton = (Attract.IsVisible || awaitAttractNeutral) &&
             devices.Any(d => d.Down.Any(code => code <= 32));
-        int state = mask | (SecondMask << 4) | (selected.Start ? 256 : 0) | (selected.Back ? 512 : 0) | (unboundButton ? 1024 : 0);
+        bool joinPressed = waitingSecond is { } waiting && (waiting.Directions != 0 || waiting.Start);
+        bool secondActive = joinPressed || waitingSecond?.Back == true;
+        if (joinGate.Update(currentPair, CanJoin && waitingSecond is not null, joinPressed))
+        {
+            ToggleDuo();
+            secondPhysical = waitingSecond!.Directions;
+            previousSecondStart = waitingSecond.Start;
+            previousSecondBack = waitingSecond.Back;
+            secondMenu.Reset(SecondMask);
+            ApplyControllerMask(mask);
+            floorMenu.Reset(UiMask);
+            lastActivity = interfaceClock.Elapsed.TotalSeconds;
+            return;
+        }
+        int state = mask | (SecondMask << 4) | (secondActive ? 2048 : 0) | (selected.Start ? 256 : 0) | (selected.Back ? 512 : 0) | (unboundButton ? 1024 : 0);
         bool neutral = state == 0 && KeyboardMask() == 0 &&
             (!duo || (!previousSecondStart && !previousSecondBack && SecondKeyboardMask() == 0));
         if (IsActive && Attract.IsVisible)
@@ -871,6 +898,7 @@ public partial class MainWindow : Window
 
     private void OpenOptions()
     {
+        preview.Stop();
         LoadCallouts();
         PadOptions.Visibility = Visibility.Visible;
         PadOptionsTitle.Text = "CABINET OPTIONS";
@@ -882,9 +910,11 @@ public partial class MainWindow : Window
 
     private void CloseOptions()
     {
-        if (PadOptions.IsVisible) announcer.Stop();
+        bool wasOpen = PadOptions.IsVisible;
+        if (wasOpen) announcer.Stop();
         PadOptions.Visibility = Visibility.Collapsed;
         floorMenu.Reset(UiMask);
+        if (wasOpen) PreviewSong();
     }
 
     private void UpdateOptions(int row)
@@ -1067,6 +1097,7 @@ public partial class MainWindow : Window
 
     private void OpenCalibration(int? slot, bool automaticStart)
     {
+        preview.Stop();
         calibrating = true;
         calibrateMayCancel = !automaticStart;
         PadOptions.Visibility = Visibility.Visible;
@@ -1138,11 +1169,7 @@ public partial class MainWindow : Window
 
     private void Navigate(int lane)
     {
-        if (lane is 1 or 2 && SongList.Items.Count > 0)
-        {
-            SongList.SelectedIndex = (SongList.SelectedIndex + (lane == 1 ? 1 : SongList.Items.Count - 1)) % SongList.Items.Count;
-            SongList.ScrollIntoView(SongList.SelectedItem);
-        }
+        if (lane is 1 or 2) MoveWheel(lane == 1 ? 1 : -1);
         else if (lane is 0 or 3 && charts.Count > 0)
             DifficultyList.SelectedIndex = Math.Clamp(DifficultyList.SelectedIndex + (lane == 0 ? -1 : 1), 0, charts.Count - 1);
     }
@@ -1156,7 +1183,7 @@ public partial class MainWindow : Window
         Backdrop.Source = ReadImage(song.BackgroundImages[index]);
     }
 
-    private static BitmapImage? ReadImage(string? path)
+    private static BitmapImage? ReadImage(string? path, int decodeWidth = 1280)
     {
         if (path is null) return null;
         try
@@ -1165,7 +1192,7 @@ public partial class MainWindow : Window
             result.BeginInit();
             result.UriSource = new Uri(path);
             result.CacheOption = BitmapCacheOption.OnLoad;
-            result.DecodePixelWidth = 1280;
+            result.DecodePixelWidth = decodeWidth;
             result.EndInit();
             result.Freeze();
             return result;

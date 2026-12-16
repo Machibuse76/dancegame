@@ -86,6 +86,25 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="WheelNeighbor" TargetType="Button">
+      <Setter Property="Background" Value="#61316C"/><Setter Property="Foreground" Value="#FFF2E7"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="19,1"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="NeighborFace" Background="{TemplateBinding Background}" BorderBrush="#C07BC6" BorderThickness="2"
+                    CornerRadius="11" ClipToBounds="True">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NeighborFace" Property="Background" Value="#8A3F84"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="NeighborFace" Property="Background" Value="#A35B9D"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="#F4CDED"/>
@@ -182,15 +201,56 @@
         <Border BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,2" Background="{StaticResource Steel}" Margin="0,0,0,5" Padding="14,7">
           <DockPanel>
             <TextBlock x:Name="TrackIndex" DockPanel.Dock="Right" Text="01 / 01" Foreground="#D5FF83" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
-            <TextBlock Text="MUSIC LIST" FontFamily="{StaticResource ComicFont}" FontSize="23" FontWeight="Black" FontStyle="Italic"/>
+            <TextBlock Text="SONG WHEEL" FontFamily="{StaticResource ComicFont}" FontSize="23" FontWeight="Black" FontStyle="Italic"/>
           </DockPanel>
         </Border>
-        <ListBox Grid.Row="1" x:Name="SongList" DisplayMemberPath="Name" AutomationProperties.Name="Track select"/>
-        <StackPanel Grid.Row="2" Margin="0,13,0,13">
-          <TextBlock Text="02   /   SELECT CHART" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-          <TextBlock x:Name="Player2ChartText" Visibility="Collapsed" FontSize="14" FontWeight="Bold" Foreground="#FBA5F1" Margin="0,0,0,3"/>
+        <Border Grid.Row="1" Background="#9522123D" CornerRadius="15" BorderBrush="#9B61AA" BorderThickness="2"
+                ClipToBounds="True" PreviewMouseWheel="OnSongWheelScroll">
+          <Grid x:Name="WheelCards" Margin="8,5">
+            <Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="1.65*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+          <Button x:Name="PriorTrackCard" Style="{StaticResource WheelNeighbor}" Click="OnWheelNeighbor"
+                  Tag="-1" Grid.Row="0" AutomationProperties.Name="Previous song">
+            <Grid Margin="10,3">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="37"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <TextBlock Text="▲" VerticalAlignment="Center" Foreground="#FFE36E" FontSize="20" FontWeight="Black"/>
+              <Image Grid.Column="1" x:Name="PriorTrackArt" Width="34" Height="32" Stretch="UniformToFill" Margin="0,0,10,0"/>
+              <TextBlock Grid.Column="2" x:Name="PriorTrackName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                         FontSize="17" FontWeight="Bold"/>
+            </Grid>
+          </Button>
+            <Border Grid.Row="1" x:Name="CurrentTrackCard" Margin="0,4" Background="{StaticResource StartPlate}"
+                    BorderBrush="#301530" BorderThickness="3" CornerRadius="13">
+              <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+              <Grid Margin="8,3" ClipToBounds="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Image x:Name="CurrentTrackArt" Stretch="Uniform" Margin="0,1,5,1"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="5,0">
+                  <TextBlock x:Name="CurrentTrackName" Foreground="#261437" FontSize="23" FontFamily="{StaticResource ComicFont}"
+                             FontWeight="Black" FontStyle="Italic" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="CurrentTrackStats" Foreground="#392047" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          <Button x:Name="NextTrackCard" Style="{StaticResource WheelNeighbor}" Click="OnWheelNeighbor"
+                  Tag="1" Grid.Row="2" AutomationProperties.Name="Next song">
+            <Grid Margin="10,3">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="37"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <TextBlock Text="▼" VerticalAlignment="Center" Foreground="#FFE36E" FontSize="20" FontWeight="Black"/>
+              <Image Grid.Column="1" x:Name="NextTrackArt" Width="34" Height="32" Stretch="UniformToFill" Margin="0,0,10,0"/>
+              <TextBlock Grid.Column="2" x:Name="NextTrackName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                         FontSize="17" FontWeight="Bold"/>
+            </Grid>
+          </Button>
+          </Grid>
+        </Border>
+        <StackPanel Grid.Row="2" Margin="0,8,0,8">
+          <DockPanel Margin="0,0,0,3">
+            <StackPanel x:Name="DifficultyMeter" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
+            <TextBlock Text="02   /   SELECT CHART" Style="{StaticResource Caption}"/>
+          </DockPanel>
+          <TextBlock x:Name="Player2ChartText" Text="P2  /  STEP IN TO JOIN" FontSize="13" FontWeight="Bold" Foreground="#FBA5F1" Margin="0,0,0,3"/>
           <ListBox x:Name="DifficultyList" DisplayMemberPath="Label" AutomationProperties.Name="Difficulty"
-                   MinHeight="42" MaxHeight="70" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   MinHeight="38" MaxHeight="47" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                    ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
             <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
           </ListBox>

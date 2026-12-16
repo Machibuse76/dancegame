@@ -79,7 +79,7 @@ public partial class MainWindow
                 calibratingTiming = false;
                 // Detach via the panel's close path: it stops media and timers before raising completion.
                 calibration.Cancel();
-                preview.Close();
+                preview.Stop();
             }
         };
     }
@@ -100,13 +100,14 @@ public partial class MainWindow
     private void UpdateArcadeMenu()
     {
         if (!Menu.IsVisible) return;
-        Player2ChartText.Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
         if (duo)
         {
             string label = charts.Count > 0 ? charts[Math.Clamp(player2Index, 0, charts.Count - 1)].Label : "—";
             string controllers = $"{(currentPair.Player1 is null ? "—" : "P1")} / {(currentPair.Player2 is null ? "—" : "P2")}";
             Player2ChartText.Text = $"P2 CHART  {label}    /    PADS  {controllers}";
         }
+        else Player2ChartText.Text = arcade is not null ? "P2 CAN JOIN BETWEEN SETS" :
+            currentPair is { Player1: not null, Player2: not null } ? "P2  /  STEP ON SECOND PAD TO JOIN" : "P2  /  CONNECT SECOND PAD OR PRESS J, K, I, L";
         ScreenSub.Text = arcadeOn
             ? $"{(duo ? "2 PLAYERS" : "SOLO")}   /   ARCADE SET   /   STAGE {arcade?.StageNumber ?? 1} OF 3"
             : duo ? "2 PLAYER VERSUS   /   SAME SONG" : "SINGLE PLAY   /   4 PANEL";
@@ -123,6 +124,7 @@ public partial class MainWindow
         }
         var best = records.Get(ScoreStore.ChartKey(selectedSong.FilePath, current));
         BestOnMenu.Text = best is null ? "" : $"LOCAL BEST  {best.Initials}  {best.Score:0000000}" +
+            (best.Grade is { } grade ? $"  /  {grade}" : "") +
             (best.FullCombo ? "  /  FULL COMBO" : best.Cleared ? "  /  CLEAR" : "");
     }
 
@@ -276,7 +278,15 @@ public partial class MainWindow
 
     private bool RouteSecondKey(Key key, bool down, bool repeat)
     {
-        if (!duo || SecondKeyLane(key) < 0) return false;
+        if (SecondKeyLane(key) < 0) return false;
+        if (!duo)
+        {
+            if (!down || repeat || !CanJoin) return false;
+            ToggleDuo();
+            secondKeys.Add(key);
+            secondMenu.Reset(SecondMask);
+            return true;
+        }
         int before = SecondMask;
         if (down && !repeat) secondKeys.Add(key);
         else if (!down) secondKeys.Remove(key);
@@ -333,10 +343,7 @@ public partial class MainWindow
     {
         var raw = rawKeyboardPads?.Read() ?? [];
         if (pairing) { ReadPairing(raw); return default; }
-        var frames = new List<DeviceFrame>();
-        frames.AddRange(xbox.OrderBy(x => x.Slot).Select(x => new DeviceFrame($"x:{x.Slot}", DeviceKind.XInput, x.Directions, x.Start, x.Back)));
-        frames.AddRange(usb.OrderBy(d => d.Slot).Select(d => new DeviceFrame($"g:{d.Slot}", DeviceKind.UsbGamepad, GenericMask(d))));
-        frames.AddRange(raw.Select(d => new DeviceFrame(KeyboardId(d.Device), DeviceKind.KeyboardPad, d.Directions)));
+        var frames = PadFrames(xbox, usb, raw);
         if (!inStage)
         {
             var discovered = DuoRouting.Pick(frames, inputMode, rawFirst, rawSecond, swapped);
@@ -368,6 +375,15 @@ public partial class MainWindow
         previousSecondStart = s2;
         previousSecondBack = b2;
         return (mask1, IsActive && first?.Start == true, IsActive && first?.Back == true);
+    }
+
+    private List<DeviceFrame> PadFrames(IReadOnlyList<XboxPadRead> xbox, List<PadRead> usb, IReadOnlyList<KeyboardPadRead> raw)
+    {
+        var frames = new List<DeviceFrame>();
+        frames.AddRange(xbox.OrderBy(x => x.Slot).Select(x => new DeviceFrame($"x:{x.Slot}", DeviceKind.XInput, x.Directions, x.Start, x.Back)));
+        frames.AddRange(usb.OrderBy(d => d.Slot).Select(d => new DeviceFrame($"g:{d.Slot}", DeviceKind.UsbGamepad, GenericMask(d))));
+        frames.AddRange(raw.Select(d => new DeviceFrame(KeyboardId(d.Device), DeviceKind.KeyboardPad, d.Directions)));
+        return frames;
     }
 
     private int GenericMask(PadRead read)
@@ -441,7 +457,7 @@ public partial class MainWindow
     private void BeginTimingCalibration()
     {
         announcer.Stop();
-        preview.Close();
+        preview.Stop();
         calibratingTiming = true;
         calibrationBackSince = -1;
         PadOptions.Visibility = Visibility.Collapsed;
@@ -464,7 +480,7 @@ public partial class MainWindow
     }
 
     private ArcadePlayerResult PlayerResult(Round r, bool failed, string chart) =>
-        new(chart, r.Score, r.BestCombo, !failed, !failed && r.BestCombo == r.Steps.Count);
+        new(chart, r.Score, r.BestCombo, !failed, !failed && r.BestCombo == r.Steps.Count, GradeFor(r, failed));
 
     private string RecordStage(Round r, bool failed, Round? r2, string chart1, string? chart2)
     {
@@ -541,7 +557,7 @@ public partial class MainWindow
         if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible) return;
         CloseOptions();
         announcer.Stop();
-        preview.Close();
+        preview.Stop();
         attractArmed = false; // Don't use the hold that launched the demo as its cancel input.
         awaitAttractNeutral = false;
         Attract.Visibility = Visibility.Visible;
@@ -549,7 +565,7 @@ public partial class MainWindow
         ScreenSub.Text = "AUTOPLAY SONG DEMOS";
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
-        attractDemo.Start(SongList.Items.OfType<PacDancegameDemo.Models.SongItem>());
+        attractDemo.Start(librarySongs);
     }
 
     private void EndAttract(bool preview)

@@ -2,12 +2,12 @@
 
 The cabinet uses an original comic-book skin: candy-color sticker arrows, burst judgments, and a vector sneaker mascot on the attract marquee and on tracks without cover art. The skin is shared by Solo, 2P, and autoplay demos; background video brightness is still adjustable in Cabinet Options.
 
-A Windows WPF, single-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled.
+A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled.
 
 ## Play
 
 1. On Windows, unzip the Windows build and run `PacDancegameDemo.exe`, or install .NET 8 and run `dotnet run --project pac-dancegame-demo.csproj`.
-2. Pick **Neon Circuit**, the included practice track, or a track from your existing song folders.
+2. Browse the **Song Wheel** with ↑/↓ (or the mouse wheel) and pick **Neon Circuit** or a track from your library. The active card shows BPM and chart count, with a difficulty meter and any saved local best below. Pause on a song to hear a short hook.
 3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
@@ -28,15 +28,15 @@ The four panels can operate the whole game without separate Start/Back buttons:
 
 Hold ← on track select to find **Map USB pad panels**, **Background visibility**, practice tempo/offset, fullscreen/windowed, and **Exit game**. A generic pad that sends unrecognized buttons opens mapping when you first press one. Step off, then press and release LEFT, DOWN, UP, RIGHT as prompted. Mappings are saved locally. Inactive calibration returns to track select after 15 seconds.
 
-Keyboard-emulating pads can send the arrow keys. XInput pads use D-pad or X/A/Y/B and their optional Start/Back buttons. Generic USB devices are supported when Windows exposes the pad as a game controller through WinMM; POV hats, X/Y axes and independent buttons are read. A single axis/hat cannot report opposing directions at once; for opposite-panel jumps choose the pad's independent-button mode if it has one. Only one chart is played at a time.
+Keyboard-emulating pads can send the arrow keys. XInput pads use D-pad or X/A/Y/B and their optional Start/Back buttons. Generic USB devices are supported when Windows exposes the pad as a game controller through WinMM; POV hats, X/Y axes and independent buttons are read. A single axis/hat cannot report opposing directions at once; for opposite-panel jumps choose the pad's independent-button mode if it has one.
 
 For keyboard testing, tap the arrow keys to browse and select a chart, then press Enter to start and play with ← ↓ ↑ →. WASD mirrors the four lanes. Long left/right holds simulate the corresponding pad actions. Escape goes back, F11 toggles fullscreen, and Q quits. Tapping a key again requires releasing it first; Windows key-repeat is intentionally ignored during play.
 
 ## Local two-player
 
-Choose **Players → 2 PLAYER** in Cabinet Options or press **F2** on Track Select. Both players share the song and video, but choose their own chart and have independent notes, timing, combo, score, and life. Either player can continue if the other fails. Left/right on Player 2's pad adjusts their chart; either player can change the song. For keyboard testing, P1 uses arrow keys or WASD and P2 uses **J/K/I/L** (left/down/up/right).
+At Track Select on a new session, step on the second detected controller to join, then release to arm P2 controls. For keyboard testing, press **J/K/I/L** once to join. **F2** and **Players → 2 PLAYER** still toggle the mode manually. Two USB pads that both type the same arrow keys still need the one-time session assignment in Cabinet Options. Both players share the song and video, but choose their own chart and have independent notes, timing, combo, score, and life. Either player can continue if the other fails. Left/right on Player 2's pad adjusts their chart; either player can change the song. For keyboard testing, P1 uses arrow keys or WASD and P2 uses **J/K/I/L** (left/down/up/right).
 
-For two USB game controllers, connect both and start with **2P input → AUTO**. The game selects two distinct controller slots from one input API to avoid counting the same pad twice. If Auto picks the wrong interface, use **XInput** or **USB Game Controllers**. **Swap pad assignments** flips the two sides. For two mats that both emulate the arrow keys, choose **Assign two USB keyboard pads** and step on each in turn. These Raw Input assignments last until the app closes and can be redone after unplugging. A legacy pad that sends plain numbered buttons can be mapped via **Map USB pad panels**; equivalent ports are mapped separately. Opposing-direction jumps still depend on the pad's hardware reporting both panels at once.
+For two USB game controllers, connect both and start with **2P input → AUTO**. The game selects two distinct controller slots from one input API to avoid counting the same pad twice. Pad-to-join uses two distinct devices discovered on the same controller interface. If Auto picks the wrong interface, use **XInput** or **USB Game Controllers**. **Swap pad assignments** flips the two sides. For two mats that both emulate the arrow keys, choose **Assign two USB keyboard pads** and step on each in turn. These Raw Input assignments last until the app closes and can be redone after unplugging. A legacy pad that sends plain numbered buttons can be mapped via **Map USB pad panels**; equivalent ports are mapped separately. Opposing-direction jumps still depend on the pad's hardware reporting both panels at once.
 
 This is two-player versus, not one-player Double or Pump's separate five-panel play style.
 
@@ -59,7 +59,7 @@ By default, the game chooses a playable excerpt near the first third of each son
 { "previewStartSeconds": 48.5, "previewLengthSeconds": 16 }
 ```
 
-Excerpts are limited to 5–30 seconds where the track permits, never play past the end, and skip missing or unreadable songs.
+Attract excerpts are limited to 5–30 seconds where the track permits and skip missing or unreadable songs. The Song Wheel reads the same preview metadata; without it, the hook defaults to about 12 seconds from near the first third of the song. Wheel previews fade in and out and stop when leaving song select.
 
 ## Existing songs and charts
 

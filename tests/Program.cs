@@ -404,10 +404,10 @@ Test("local records round-trip and keep the best score plus clear/full combo med
         string key = ScoreStore.ChartKey("/example/Assets/Songs/Neon/song.mp3", Showcase.Charts[0]);
         string different = ScoreStore.ChartKey("/example/Assets/Songs/Neon/song.mp3", Showcase.Charts[1]);
         Check(key != different);
-        store.Submit(key, "Neon", new("Basic", 900000, 8, true, false), "a.b!");
-        store.Submit(key, "Neon", new("Basic", 850000, 35, true, true), "xyz");
+        store.Submit(key, "Neon", new("Basic", 900000, 8, true, false, "A"), "a.b!");
+        store.Submit(key, "Neon", new("Basic", 850000, 35, true, true, "AAA"), "xyz");
         var best = new ScoreStore(path).Get(key);
-        Check(best is { Score: 900000, Initials: "AB", BestCombo: 35, FullCombo: true, Cleared: true });
+        Check(best is { Score: 900000, Initials: "AB", BestCombo: 35, FullCombo: true, Cleared: true, Grade: "AAA" });
     }
     finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, true); }
 });
@@ -444,5 +444,38 @@ Test("autoplay handles chords, holds and skipped render frames at original note 
     Check(!autoplay.Lit(1, 16.5));
     var untouched = new Round(cut.Steps);
     Check(untouched.Score == 0 && untouched.BestCombo == 0);
+});
+Test("song wheel wraps in both directions without duplicate jackets", () =>
+{
+    Check(SongWheelRules.Wrap(-1, 5) == 4 && SongWheelRules.Wrap(5, 5) == 0);
+    Check(SongWheelRules.Neighbors(0, 0) == (-1, -1) && SongWheelRules.Neighbors(0, 1) == (-1, -1));
+    Check(SongWheelRules.Neighbors(1, 2) == (-1, 0) && SongWheelRules.Neighbors(0, 5) == (4, 1));
+});
+Test("song picker plays explicit hooks and clamps invalid cuts to playable audio", () =>
+{
+    var tags = AttractPreview.FromSimfile("#SAMPLESTART:42;\n#SAMPLELENGTH:10;");
+    Check(SongWheelRules.Hook(90, tags, default) == (42, 52));
+    Check(SongWheelRules.Hook(90, tags, new(15, null)) == (15, 25));
+    Check(SongWheelRules.Hook(90, tags, new(double.NaN, 7)) == (42, 49));
+    var typical = SongWheelRules.Hook(100, default, default)!.Value;
+    Near(typical.Start, 27);
+    Near(typical.End - typical.Start, 12);
+    var shortTrack = SongWheelRules.Hook(2, tags, default)!.Value;
+    Near(shortTrack.Start, 0);
+    Check(shortTrack.End < 2 && SongWheelRules.Hook(.3, tags, default) is null);
+});
+Test("pad-to-join requires a distinct second pad and a fresh press", () =>
+{
+    var gate = new PadJoinGate();
+    var pair = new DevicePair("p1", "p2");
+    Check(!gate.Update(new("p1", "p1"), true, true));
+    Check(!gate.Update(pair, true, true)); // plugged in held
+    Check(!gate.Update(pair, true, false));
+    Check(gate.Update(pair, true, true));
+    Check(!gate.Update(pair, true, true));
+    Check(!gate.Update(pair, false, false)); // attract/overlay/active set
+    Check(!gate.Update(pair, true, true));
+    Check(!gate.Update(pair, true, false));
+    Check(!gate.Update(new("p2", "p1"), true, true)); // swapped while held
 });
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

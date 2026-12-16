@@ -478,4 +478,20 @@ Test("pad-to-join requires a distinct second pad and a fresh press", () =>
     Check(!gate.Update(pair, true, false));
     Check(!gate.Update(new("p2", "p1"), true, true)); // swapped while held
 });
+Test("hold ribbons are clipped without pinning a false cap to the edge", () =>
+{
+    Check(HoldTrailSlice.Clip(50, 900, 600) is { Top: 50, Bottom: 600, ShowCap: false });
+    Check(HoldTrailSlice.Clip(-80, 120, 600) is { Top: 0, Bottom: 120, ShowCap: true });
+    Check(HoldTrailSlice.Clip(650, 900, 600) is null && HoldTrailSlice.Clip(50, 47, 600) is null);
+    Check(HoldTrailSlice.Clip(50, double.NaN, 600) is null);
+});
+Test("hold sparkle phase stays in range and freezes with reduced motion", () =>
+{
+    Check(HoldTrailSlice.SparklePhase(7, true, false) == 0);
+    for (double time = -.7; time < 20; time += .057)
+    {
+        Check(HoldTrailSlice.SparklePhase(time, false, true) is >= 0 and < 1);
+        Check(HoldTrailSlice.SparklePhase(time, true, true) is >= 0 and < 1);
+    }
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

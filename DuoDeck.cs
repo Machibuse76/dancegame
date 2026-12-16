@@ -52,9 +52,7 @@ internal sealed class DuoDeck
         public required Path Head { get; init; }
         public required RotateTransform Rotation { get; init; }
         public TranslateTransform Motion { get; } = new();
-        public Rectangle? Tail { get; init; }
-        public ScaleTransform TailScale { get; } = new(1, 1);
-        public TranslateTransform TailMotion { get; } = new();
+        public HoldTrail? Tail { get; init; }
     }
 
     public DuoDeck(int playerNumber, string? caption = null)
@@ -169,14 +167,10 @@ internal sealed class DuoDeck
             {
                 Head = ComicArt.NewArrow(lane, false),
                 Rotation = new RotateTransform(Angles[lane]),
-                Tail = step.Note.Tail.HasValue ? new Rectangle { Height = 1, Fill = ComicArt.Lane(lane), Opacity = .7 } : null
+                Tail = step.Note.Tail.HasValue ? new HoldTrail(lane) : null
             };
             visual.Head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
-            if (visual.Tail is { } tail)
-            {
-                tail.RenderTransform = new TransformGroup { Children = { visual.TailScale, visual.TailMotion } };
-                notes.Children.Add(tail);
-            }
+            if (visual.Tail is { } tail) notes.Children.Add(tail);
             notes.Children.Add(visual.Head);
             visible.Add(step, visual);
             Place(lane, visual);
@@ -193,11 +187,9 @@ internal sealed class DuoDeck
             }
             double center = step.State == StepState.Holding ? layout.Target : layout.NoteCenter(step.Note.Time - visualTime, approach);
             visual.Motion.Y = center - layout.ArrowSize / 2;
-            if (step.Note.Tail is { } end)
-            {
-                visual.TailMotion.Y = center;
-                visual.TailScale.ScaleY = Math.Max(0, Math.Min(layout.Height + layout.ArrowSize, layout.NoteCenter(end - visualTime, approach)) - center);
-            }
+            if (visual.Tail is { } ribbon && step.Note.Tail is { } end)
+                ribbon.Paint(visual.Head, center, layout.NoteCenter(end - visualTime, approach),
+                    step.State == StepState.Holding, visualTime);
         }
         foreach (var step in expired) visible.Remove(step);
     }
@@ -276,8 +268,9 @@ internal sealed class DuoDeck
         note.Rotation.CenterX = note.Rotation.CenterY = size / 2;
         Canvas.SetLeft(note.Head, layout.Center(lane) - size / 2);
         if (note.Tail is not { } tail) return;
-        tail.Width = size * .34;
-        Canvas.SetLeft(tail, layout.Center(lane) - tail.Width / 2);
+        tail.Width = size;
+        tail.Height = layout.Height;
+        Canvas.SetLeft(tail, layout.Center(lane) - size / 2);
     }
 
     private static TextBlock Label(double size) => new()

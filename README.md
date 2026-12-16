@@ -8,7 +8,7 @@ A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and ti
 
 1. On Windows, unzip the Windows build and run `PacDancegameDemo.exe`, or install .NET 8 and run `dotnet run --project pac-dancegame-demo.csproj`.
 2. Browse the **Song Wheel** with ↑/↓ (or the mouse wheel) and pick **Neon Circuit** or a track from your library. The active card shows BPM and chart count, with large P1/P2 difficulty cards, level meters, and any saved local best. Use ←/→ on each player's pad or the card's mouse buttons to change that player's chart. Pause on a song to hear a short hook.
-3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail.
+3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail. Hold tails sparkle as they approach and brighten while held. Turning off Windows animations leaves a static glow and sparkle pattern.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
 Hits build your streak. The rails light up and a short banner appears at **10, 25, 50, and 100**. A miss clears the effect and starts the streak over. Toggle **Streak effects** in Cabinet Options to keep the counter without the light or pop-up. The effects don't change scoring.

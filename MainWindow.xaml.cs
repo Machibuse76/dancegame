@@ -45,9 +45,7 @@ public partial class MainWindow : Window
         public required System.Windows.Shapes.Path Head { get; init; }
         public RotateTransform Rotation { get; } = new();
         public TranslateTransform Motion { get; } = new();
-        public Rectangle? Tail { get; init; }
-        public TranslateTransform TailMotion { get; } = new();
-        public ScaleTransform TailScale { get; } = new(1, 0);
+        public HoldTrail? Tail { get; init; }
     }
     private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
     private readonly bool[] receptorLit = new bool[4];
@@ -439,18 +437,10 @@ public partial class MainWindow : Window
             var step = round.Steps[nextVisible++];
             if (step.State == StepState.Done) continue;
             var head = ComicArt.NewArrow(step.Note.Lane, receptor: false);
-            Rectangle? tail = step.Note.Tail is null ? null : new Rectangle
-            {
-                Height = 1,
-                Fill = ComicArt.Lane(step.Note.Lane), Opacity = .70
-            };
+            var tail = step.Note.Tail is null ? null : new HoldTrail(step.Note.Lane);
             var visual = new NoteVisual { Lane = step.Note.Lane, Head = head, Tail = tail };
             head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
-            if (tail is not null)
-            {
-                tail.RenderTransform = new TransformGroup { Children = { visual.TailScale, visual.TailMotion } };
-                Notes.Children.Add(tail);
-            }
+            if (tail is not null) Notes.Children.Add(tail);
             Notes.Children.Add(head);
             visible.Add(step, visual);
             SizeNote(visual);
@@ -473,9 +463,8 @@ public partial class MainWindow : Window
             visual.Motion.Y = center - size / 2;
             if (visual.Tail is not null && s.Note.Tail is { } end)
             {
-                double bottom = Math.Min(lanes.Height + size, lanes.NoteCenter(end - now, approach));
-                visual.TailScale.ScaleY = Math.Max(0, bottom - center);
-                visual.TailMotion.Y = center;
+                visual.Tail.Paint(visual.Head, center, lanes.NoteCenter(end - now, approach),
+                    s.State == StepState.Holding, now);
             }
         }
         foreach (var step in retired) visible.Remove(step);
@@ -490,8 +479,9 @@ public partial class MainWindow : Window
         Canvas.SetLeft(visual.Head, stageViewport.NoteLeft(visual.Lane));
         if (visual.Tail is { } tail)
         {
-            tail.Width = size * .34;
-            Canvas.SetLeft(tail, lanes.Center(visual.Lane) - tail.Width / 2);
+            tail.Width = size;
+            tail.Height = lanes.Height;
+            Canvas.SetLeft(tail, stageViewport.NoteLeft(visual.Lane));
         }
     }
 

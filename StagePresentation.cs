@@ -82,3 +82,22 @@ internal sealed class Streak
         return Tier > old;
     }
 }
+
+// Geometry and clock for the cosmetic hold ribbon. No scoring or lane inputs.
+internal readonly record struct HoldTrailSlice(double Top, double Bottom, bool ShowCap)
+{
+    public double Length => Bottom - Top;
+
+    public static HoldTrailSlice? Clip(double head, double tail, double height)
+    {
+        if (!double.IsFinite(head) || !double.IsFinite(tail) || !double.IsFinite(height) || height <= 0) return null;
+        double start = Math.Max(0, head), end = Math.Min(height, tail);
+        return end - start > .1 ? new(start, end, tail <= height) : null;
+    }
+
+    public static double SparklePhase(double time, bool held, bool motion)
+    {
+        double t = motion && double.IsFinite(time) ? time * (held ? .87 : .52) : 0;
+        return t - Math.Floor(t);
+    }
+}

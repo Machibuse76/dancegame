@@ -54,10 +54,10 @@ internal sealed class DuoDeck
         public TranslateTransform TailMotion { get; } = new();
     }
 
-    public DuoDeck(int playerNumber)
+    public DuoDeck(int playerNumber, string? caption = null)
     {
         accent = playerNumber == 1 ? Brushes.DeepSkyBlue : Brushes.HotPink;
-        player.Text = $"PLAYER {playerNumber:00}";
+        player.Text = caption ?? $"PLAYER {playerNumber:00}";
         player.Foreground = accent;
         chart.Foreground = Brushes.LightSteelBlue;
         score.Foreground = Brushes.White;

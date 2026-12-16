@@ -8,7 +8,8 @@ public partial class MainWindow
 {
     private const int OptionPlayers = 9, OptionInput = 10, OptionSwap = 11, OptionPair = 12,
         OptionCalibrate = 13, OptionOffset = 14, OptionSpeed = 15, OptionSet = 16,
-        OptionP1Initials = 17, OptionP2Initials = 18, OptionQuit = 19;
+        OptionP1Initials = 17, OptionP2Initials = 18, OptionShowAttract = 19, OptionAttractEnabled = 20,
+        OptionAttractVolume = 21, OptionQuit = 22;
     private readonly TimingSettings timing = TimingSettings.Load();
     private readonly CalibrationPanel calibration = new();
     private RawKeyboardPads? rawKeyboardPads;
@@ -16,6 +17,9 @@ public partial class MainWindow
     private readonly Floor.MenuPress secondMenu = new();
     private readonly HashSet<Key> secondKeys = new();
     private readonly ScoreStore records = new();
+    private readonly AttractSettings attractSettings = AttractSettings.Load();
+    private AttractPresentation attractDemo = null!;
+    private bool attractArmed, awaitAttractNeutral;
     private readonly string[] initials = ["P1", "P2"];
     private readonly string[] inputs = ["AUTO", "XINPUT", "USB GAME CONTROLLERS", "MAPPED USB KEYBOARDS"];
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
@@ -38,6 +42,9 @@ public partial class MainWindow
 
     private void InitializeArcade()
     {
+        attractDemo = new AttractPresentation(attractSettings);
+        Attract.Children.Add(attractDemo.View);
+        Deactivated += (_, _) => { if (Attract.IsVisible) EndAttract(preview: false); };
         DuoSurface.Children.Add(firstDeck.View);
         DuoSurface.Children.Add(secondDeck.View);
         TimingOverlay.Children.Add(calibration);
@@ -65,6 +72,7 @@ public partial class MainWindow
         Closed += (_, _) =>
         {
             arcadeClosing = true;
+            attractDemo.Stop();
             rawKeyboardPads.Dispose();
             if (calibratingTiming)
             {
@@ -278,7 +286,7 @@ public partial class MainWindow
 
     private void RouteSecondMenu()
     {
-        if (!duo || !IsActive || pairing || Attract.IsVisible || calibrating || calibratingTiming || (inStage && !confirmingExit)) return;
+        if (!duo || !IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibrating || calibratingTiming || (inStage && !confirmingExit)) return;
         FloorAction action = secondMenu.Update(SecondMask, interfaceClock.Elapsed.TotalSeconds);
         if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
@@ -310,8 +318,9 @@ public partial class MainWindow
         var pair = inStage ? roundPair : DuoRouting.Pick([], inputMode, rawFirst, rawSecond, swapped);
         int p1 = raw.FirstOrDefault(d => KeyboardId(d.Device) == pair.Player1).Directions;
         int p2 = raw.FirstOrDefault(d => KeyboardId(d.Device) == pair.Player2).Directions;
-        if ((p1 | p2) != 0 && WakeAttract())
+        if ((p1 | p2) != 0 && attractArmed && Attract.IsVisible)
         {
+            WakeAttract();
             floorMenu.Reset(p1);
             secondMenu.Reset(p2);
         }
@@ -343,15 +352,15 @@ public partial class MainWindow
         int mask1 = IsActive ? first?.Directions ?? 0 : 0;
         int mask2 = IsActive ? second?.Directions ?? 0 : 0;
         bool s2 = IsActive && second?.Start == true, b2 = IsActive && second?.Back == true;
-        bool woke = IsActive && (mask1 != 0 || mask2 != 0 || s2 || b2) && WakeAttract();
+        bool woke = IsActive && attractArmed && Attract.IsVisible && (mask1 != 0 || mask2 != 0 || s2 || b2) && WakeAttract();
         if (woke)
         {
             floorMenu.Reset(mask1);
             secondMenu.Reset(mask2);
         }
         SetSecondPhysical(mask2);
-        if (!woke && s2 && !previousSecondStart) ActivateSelection();
-        if (!woke && b2 && !previousSecondBack)
+        if (!woke && !Attract.IsVisible && !awaitAttractNeutral && s2 && !previousSecondStart) ActivateSelection();
+        if (!woke && !Attract.IsVisible && !awaitAttractNeutral && b2 && !previousSecondBack)
         {
             if (inStage && !confirmingExit) OpenExitConfirm();
             else BackSelection();
@@ -523,24 +532,51 @@ public partial class MainWindow
     {
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
         if (!Attract.IsVisible) return false;
-        Attract.Visibility = Visibility.Collapsed;
-        PreviewSong();
+        EndAttract(preview: true);
         return true;
+    }
+
+    private void StartAttract()
+    {
+        if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible) return;
+        CloseOptions();
+        announcer.Stop();
+        preview.Close();
+        attractArmed = false; // Don't use the hold that launched the demo as its cancel input.
+        awaitAttractNeutral = false;
+        Attract.Visibility = Visibility.Visible;
+        ScreenTitle.Text = "ATTRACT MODE";
+        ScreenSub.Text = "AUTOPLAY SONG DEMOS";
+        ModeBadge.Text = "FREE PLAY";
+        Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
+        attractDemo.Start(SongList.Items.OfType<PacDancegameDemo.Models.SongItem>());
+    }
+
+    private void EndAttract(bool preview)
+    {
+        attractDemo.Stop();
+        Attract.Visibility = Visibility.Collapsed;
+        attractArmed = false;
+        awaitAttractNeutral = true;
+        floorMenu.Reset(UiMask);
+        secondMenu.Reset(SecondMask);
+        lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        ScreenTitle.Text = "SELECT MUSIC";
+        Footer.Text = MenuControls;
+        UpdateArcadeMenu();
+        if (preview && !arcadeClosing) PreviewSong();
     }
 
     private void UpdateAttract()
     {
-        if (!Menu.IsVisible || PadOptions.IsVisible || calibratingTiming || arcade is not null) return;
-        double now = interfaceClock.Elapsed.TotalSeconds;
-        if (now - lastActivity < 35) return;
-        if (!Attract.IsVisible)
+        if (Attract.IsVisible)
         {
-            preview.Close();
-            Attract.Visibility = Visibility.Visible;
+            attractDemo.Tick();
+            return;
         }
-        AttractHint.Text = ((int)(now - lastActivity) / 5) % 2 == 0
-            ? "FREE PLAY   /   SOLO OR LOCAL 2 PLAYER"
-            : "USE ARROW KEYS OR STEP ON THE PAD";
+        if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || PadOptions.IsVisible ||
+            calibratingTiming || arcade is not null || awaitAttractNeutral) return;
+        if (interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
     }
 
     private void OnWakeAttract(object sender, MouseButtonEventArgs e) { if (WakeAttract()) e.Handled = true; }

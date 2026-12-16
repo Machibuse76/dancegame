@@ -90,6 +90,8 @@ public partial class MainWindow : Window
         public PlaylistSettings() { }
         public double Bpm { get; set; } = 120;
         public double FirstBeatSeconds { get; set; }
+        public double? PreviewStartSeconds { get; set; }
+        public double? PreviewLengthSeconds { get; set; }
     }
 
     public MainWindow()
@@ -220,7 +222,9 @@ public partial class MainWindow : Window
             ChartPath = sm, VideoPath = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".mp4", StringComparison.OrdinalIgnoreCase)),
             BackgroundImages = files.Where(f => Picture(f) && f != title).ToList(),
             PracticeBpm = double.IsFinite(config.Bpm) ? Math.Clamp(config.Bpm, 40, 300) : 120,
-            FirstBeat = double.IsFinite(config.FirstBeatSeconds) ? Math.Clamp(config.FirstBeatSeconds, -60, 60) : 0
+            FirstBeat = double.IsFinite(config.FirstBeatSeconds) ? Math.Clamp(config.FirstBeatSeconds, -60, 60) : 0,
+            PreviewStart = config.PreviewStartSeconds,
+            PreviewLength = config.PreviewLengthSeconds
         };
     }
 
@@ -270,7 +274,7 @@ public partial class MainWindow : Window
     private void PreviewSong()
     {
         preview.Close();
-        if (selectedSong is null || selectedSong.IsDemo || !Menu.IsVisible) return;
+        if (selectedSong is null || selectedSong.IsDemo || !Menu.IsVisible || Attract.IsVisible) return;
         preview.Volume = .35;
         preview.Open(new Uri(selectedSong.FilePath));
         preview.Play();
@@ -613,7 +617,14 @@ public partial class MainWindow : Window
     };
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (WakeAttract()) { e.Handled = true; return; }
+        if (Attract.IsVisible)
+        {
+            if (!e.IsRepeat) WakeAttract();
+            e.Handled = true;
+            return;
+        }
+        lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        if (e.Key == Key.F3 && Menu.IsVisible && !e.IsRepeat) { StartAttract(); e.Handled = true; return; }
         if (e.Key == Key.F2 && Menu.IsVisible && !PadOptions.IsVisible && !e.IsRepeat) { ToggleDuo(); e.Handled = true; return; }
         if (e.Key == Key.F11) { ToggleWindow(); e.Handled = true; return; }
         if (e.Key == Key.Q) { Close(); e.Handled = true; return; }
@@ -739,15 +750,37 @@ public partial class MainWindow : Window
         bool startEdge = selected.Start && !previousStart, backEdge = selected.Back && !previousBack;
         previousStart = selected.Start;
         previousBack = selected.Back;
-        int state = mask | (SecondMask << 4) | (selected.Start ? 256 : 0) | (selected.Back ? 512 : 0);
-        if (IsActive && state != 0 && state != lastActivityMask && WakeAttract())
+        bool unboundButton = (Attract.IsVisible || awaitAttractNeutral) &&
+            devices.Any(d => d.Down.Any(code => code <= 32));
+        int state = mask | (SecondMask << 4) | (selected.Start ? 256 : 0) | (selected.Back ? 512 : 0) | (unboundButton ? 1024 : 0);
+        bool neutral = state == 0 && KeyboardMask() == 0 &&
+            (!duo || (!previousSecondStart && !previousSecondBack && SecondKeyboardMask() == 0));
+        if (IsActive && Attract.IsVisible)
         {
-            floorMenu.Reset(mask);
-            secondMenu.Reset(SecondMask);
+            if (neutral) attractArmed = true;
+            else if (attractArmed && state != lastActivityMask && state != 0)
+            {
+                WakeAttract();
+                floorMenu.Reset(mask);
+                secondMenu.Reset(SecondMask);
+            }
             lastActivityMask = state;
             ApplyControllerMask(mask);
             return;
         }
+        if (IsActive && awaitAttractNeutral)
+        {
+            if (neutral)
+            {
+                awaitAttractNeutral = false;
+                floorMenu.Reset(0);
+                secondMenu.Reset(0);
+            }
+            lastActivityMask = state;
+            ApplyControllerMask(mask);
+            return;
+        }
+        if (IsActive && state != 0 && state != lastActivityMask) lastActivity = interfaceClock.Elapsed.TotalSeconds;
         lastActivityMask = state;
 
         if (!IsActive)
@@ -789,7 +822,7 @@ public partial class MainWindow : Window
     {
         // Keyboard edges arrive as events as well as on the render loop. Feeding both
         // to the same state machine catches quick taps without double-navigation.
-        if (!IsActive || pairing || Attract.IsVisible || calibratingTiming || calibrating || (inStage && !confirmingExit)) return;
+        if (!IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibratingTiming || calibrating || (inStage && !confirmingExit)) return;
         FloorAction action = floorMenu.Update(UiMask, interfaceClock.Elapsed.TotalSeconds);
         if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
@@ -910,6 +943,9 @@ public partial class MainWindow : Window
             $"Three-song arcade set   •   {(arcadeOn ? "ON" : "OFF")}",
             $"P1 initials   •   {initials[0]}",
             $"P2 initials   •   {initials[1]}",
+            "Run attract demo now",
+            $"Idle attract loop   •   {(attractSettings.Enabled ? "ON" : "OFF")}",
+            attractSettings.Volume == 0 ? "Attract volume   •   MUTE" : $"Attract volume   •   {attractSettings.Volume}%",
             "Exit game"
         };
         PadOptionList.SelectedIndex = row;
@@ -940,6 +976,8 @@ public partial class MainWindow : Window
         if (row == OptionOffset) { timing.OffsetMs = Math.Clamp(timing.OffsetMs + delta * 5, -200, 200); timing.Save(); }
         if (row == OptionSpeed) { timing.ScrollMultiplier = Math.Clamp(Math.Round(timing.ScrollMultiplier + delta * .1, 1), .5, 3); timing.Save(); }
         if (row == OptionSet) { arcadeOn = delta > 0; arcade = null; UpdateArcadeMenu(); }
+        if (row == OptionAttractEnabled) { attractSettings.Enabled = delta > 0; attractSettings.Save(); }
+        if (row == OptionAttractVolume) { attractSettings.Volume = Math.Clamp(attractSettings.Volume + delta * 5, 0, 100); attractSettings.Save(); }
         if (practice && selectedSong?.IsDemo == false)
         {
             if (row == 3) settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300);
@@ -980,6 +1018,12 @@ public partial class MainWindow : Window
             case OptionSet: arcadeOn = !arcadeOn; arcade = null; UpdateArcadeMenu(); UpdateOptions(OptionSet); break;
             case OptionP1Initials: BeginInitials(0); break;
             case OptionP2Initials: BeginInitials(1); break;
+            case OptionShowAttract:
+                if (arcade is not null) PadHelp.Text = "Finish or exit the current arcade set before running a demo.";
+                else StartAttract();
+                break;
+            case OptionAttractEnabled: attractSettings.Enabled = !attractSettings.Enabled; attractSettings.Save(); UpdateOptions(OptionAttractEnabled); break;
+            case OptionAttractVolume: attractSettings.Volume = attractSettings.Volume == 0 ? 30 : 0; attractSettings.Save(); UpdateOptions(OptionAttractVolume); break;
             case OptionQuit: Close(); break;
         }
     }

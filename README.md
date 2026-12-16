@@ -45,7 +45,19 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 - **Neon Circuit:** The included original track now has three authored Basic, Difficult and Expert charts; MP3s without charts still use practice patterns.
 - **Three-song arcade set:** Enable it in Cabinet Options, then play three stages and choose each song between rounds. A failed round still counts toward the set. Final results add up each player's scores.
 - **Local records:** Cabinet Options lets players enter initials with the pad. Best score, clear and full-combo markers are saved per exact chart on this Windows account. The track picker shows the local best where an authored chart is available.
-- After 35 seconds of idle time at track select, a **Step to Start** screen appears. A panel or keyboard press returns to track select.
+- After 35 seconds idle at Track Select, **Attract Mode** alternates the cabinet marquee with autoplay excerpts from the song library. **F3** or **Run attract demo now** starts it immediately. Tap a panel, press a key, or click the screen to stop the demo and return to Track Select without starting a game.
+
+## Attract Mode excerpts
+
+Demos rotate through the cabinet's songs, playing about 18 seconds by default. The game plays through the visible step chart automatically, with the song's artwork or muted video. Autoplay doesn't award records, alter the selected song, or count toward an arcade set. **Idle attract loop** and **Attract volume** in Cabinet Options are saved separately from song playback settings; set the volume to 0 for moving, silent demos.
+
+By default, the game chooses a playable excerpt near the first third of each song. It reads `#SAMPLESTART` and `#SAMPLELENGTH` from `.sm` charts, and you can override either field in that song's `song.settings.json`:
+
+```json
+{ "previewStartSeconds": 48.5, "previewLengthSeconds": 16 }
+```
+
+Excerpts are limited to 5–30 seconds where the track permits, never play past the end, and skip missing or unreadable songs.
 
 ## Existing songs and charts
 

@@ -411,4 +411,38 @@ Test("local records round-trip and keep the best score plus clear/full combo med
     }
     finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, true); }
 });
+Test("attract respects sample tags and per-song overrides without playing a full track", () =>
+{
+    var tagged = AttractPreview.FromSimfile("#TITLE:Example;"+Environment.NewLine+"#SAMPLESTART:48.5;"+Environment.NewLine+"#SAMPLELENGTH:14;");
+    Check(tagged.Start == 48.5 && tagged.Length == 14);
+    var track = Enumerable.Range(0, 121).Select(x => new Step(x % 4, x)).ToArray();
+    var segment = AttractSegment.Select(122, tagged, track)!;
+    Near(segment.Start, 48.5);
+    Near(segment.End, 62.5);
+    Check(segment.Steps.All(n => n.Time >= segment.Start && n.Time < segment.End));
+    var overrideCut = AttractSegment.Select(122, new(13, 9), track)!;
+    Near(overrideCut.Start, 13);
+    Near(overrideCut.Length, 9);
+});
+Test("attract skips unplayable songs and caps short media without a trailing hold", () =>
+{
+    Check(AttractSegment.Select(1.9, default, [new(0, .8)]) is null);
+    Check(AttractSegment.Select(100, default, []) is null);
+    var cut = AttractSegment.Select(6, new(20, 15), [new(0, 2.5), new(1, 4, 8)])!;
+    Check(cut.End < 6 && cut.Steps.Last().Tail is null);
+    var sparse = AttractSegment.Select(95, default, [new(0, 89)])!;
+    Check(sparse.Steps.Count == 1);
+});
+Test("autoplay handles chords, holds and skipped render frames at original note timestamps", () =>
+{
+    var cut = new AttractSegment(10, 17, [new(0, 11), new(3, 11), new(1, 12, 14), new(2, 13), new(1, 14)]);
+    var autoplay = new AttractAutoplay(cut);
+    autoplay.Advance(12.4);
+    Check(autoplay.Round.Combo == 2 && autoplay.Lit(1, 12.4));
+    autoplay.Advance(16.5);
+    Check(autoplay.Round.Score == 1_000_000 && autoplay.Round.BestCombo == 5 && autoplay.Round.Holds == 1);
+    Check(!autoplay.Lit(1, 16.5));
+    var untouched = new Round(cut.Steps);
+    Check(untouched.Score == 0 && untouched.BestCombo == 0);
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -27,6 +27,9 @@ public partial class MainWindow : Window
 
     private readonly MediaPlayer player = new();
     private readonly MediaPlayer preview = new();
+    private readonly CalloutPlayer announcer = new();
+    private CalloutLibrary callouts = new([]);
+    private bool settlingResults;
     private readonly Stopwatch preRoll = new();
     private readonly HashSet<Key> keys = new();
     private readonly bool[] keyLane = new bool[4], padLane = new bool[4];
@@ -94,6 +97,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Footer.Text = MenuControls;
         LoadBindings();
+        LoadAnnouncerVolume();
         ApplyVideoLevel();
         PadOptionList.MouseDoubleClick += (_, _) => ChooseOption();
         for (int i = 0; i < 4; i++)
@@ -134,6 +138,7 @@ public partial class MainWindow : Window
         {
             CompositionTarget.Rendering -= Render;
             inStage = false;
+            announcer.Stop();
             player.Close();
             preview.Close();
             BackdropVideo.Close();
@@ -266,6 +271,9 @@ public partial class MainWindow : Window
     {
         if (inStage || Results.IsVisible || selectedSong is null || DifficultyList.SelectedItem is not Chart) return;
         preview.Close();
+        announcer.Stop(newStage: true);
+        LoadCallouts();
+        settlingResults = false;
         round = null;
         stageInputLock = UiMask != 0;
         confirmingExit = exitCandidate = false;
@@ -313,10 +321,12 @@ public partial class MainWindow : Window
         round.Judged += ShowJudgement;
         preRoll.Restart();
         if (confirmingExit) preRoll.Stop();
+        else announcer.Play(callouts.Ready());
     }
 
     private void Render(object? sender, EventArgs e)
     {
+        announcer.Tick();
         PollPad();
         if (inStage) LightReceptors();
         if (!inStage || round is null || confirmingExit) return;
@@ -326,6 +336,7 @@ public partial class MainWindow : Window
             started = true;
             scrollClock.Reset();
             player.Play();
+            announcer.Play(callouts.Go());
             if (selectedSong?.VideoPath is { } video)
             {
                 BackdropVideo.Visibility = Visibility.Visible;
@@ -367,6 +378,8 @@ public partial class MainWindow : Window
             Judge.Good => Brushes.LightSkyBlue, _ => Brushes.HotPink
         };
         Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
+        if (callouts.Count > 0 && !settlingResults && !confirmingExit && !round.Failed && IsActive)
+            announcer.Play(callouts.Step(judge, hold, streak.Count, round.Combo));
         UpdateStreak(round.Combo);
         Score.Text = round.Score.ToString("0000000");
         Groove.Value = round.Life;
@@ -761,6 +774,7 @@ public partial class MainWindow : Window
     {
         if (confirmingExit) return;
         confirmingExit = true;
+        announcer.Stop();
         exitCandidate = false;
         if (started)
         {
@@ -793,6 +807,7 @@ public partial class MainWindow : Window
 
     private void OpenOptions()
     {
+        LoadCallouts();
         PadOptions.Visibility = Visibility.Visible;
         PadOptionsTitle.Text = "CABINET OPTIONS";
         PadHelp.Text = "↑ ↓ select   ·   ← → adjust   ·   hold → choose   ·   hold ← back";
@@ -803,6 +818,7 @@ public partial class MainWindow : Window
 
     private void CloseOptions()
     {
+        if (PadOptions.IsVisible) announcer.Stop();
         PadOptions.Visibility = Visibility.Collapsed;
         floorMenu.Reset(UiMask);
     }
@@ -819,6 +835,8 @@ public partial class MainWindow : Window
             tuning ? $"First beat   •   {settings.FirstBeatSeconds:0.000} s" : "First beat   •   select an uncharted song",
             fullScreen ? "Switch to windowed" : "Switch to fullscreen",
             $"Streak effects   •   {(streakEffects ? "ON" : "OFF")}",
+            announcer.VolumePercent == 0 ? "Announcer volume   •   OFF" : $"Announcer volume   •   {announcer.VolumePercent}%",
+            $"Test announcer   •   {callouts.Count} clip{(callouts.Count == 1 ? "" : "s")}",
             "Exit game"
         };
         PadOptionList.SelectedIndex = row;
@@ -840,6 +858,7 @@ public partial class MainWindow : Window
             ApplyVideoLevel();
         }
         if (row == 6) streakEffects = delta > 0;
+        if (row == 7) SetAnnouncerVolume(announcer.VolumePercent + delta * 5);
         if (practice && selectedSong?.IsDemo == false)
         {
             if (row == 3) settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300);
@@ -859,7 +878,20 @@ public partial class MainWindow : Window
             case 2: videoLevel = (videoLevel + 1) % 3; ApplyVideoLevel(); UpdateOptions(2); break;
             case 5: ToggleWindow(); UpdateOptions(5); break;
             case 6: streakEffects = !streakEffects; UpdateOptions(6); break;
-            case 7: Close(); break;
+            case 7: SetAnnouncerVolume(announcer.VolumePercent == 0 ? 75 : 0); UpdateOptions(7); break;
+            case 8:
+                LoadCallouts();
+                UpdateOptions(8);
+                if (callouts.Count == 0) PadHelp.Text = "No MP3 callouts found. Add files to Assets/Callouts.";
+                else if (announcer.VolumePercent == 0) PadHelp.Text = "The announcer is muted. Turn up Announcer volume first.";
+                else
+                {
+                    PadHelp.Text = "Playing an example from your callout pack.";
+                    announcer.Stop(newStage: true);
+                    announcer.Play(callouts.Preview());
+                }
+                break;
+            case 9: Close(); break;
         }
     }
 
@@ -868,6 +900,54 @@ public partial class MainWindow : Window
         BackdropVideo.Opacity = new[] { .42, .84, 1.0 }[videoLevel];
         Backdrop.Opacity = new[] { .38, .73, .92 }[videoLevel];
         FieldContrast.Background = new SolidColorBrush(Color.FromArgb(new byte[] { 166, 69, 32 }[videoLevel], 7, 9, 24));
+    }
+
+    private static string AnnouncerProfilePath => IOPath.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "PacDancegameDemo", "announcer-volume.txt");
+
+    private void LoadAnnouncerVolume()
+    {
+        try
+        {
+            if (File.Exists(AnnouncerProfilePath) &&
+                int.TryParse(File.ReadAllText(AnnouncerProfilePath), out int level))
+                announcer.SetVolume(level);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void SetAnnouncerVolume(int level)
+    {
+        announcer.SetVolume(level);
+        try
+        {
+            Directory.CreateDirectory(IOPath.GetDirectoryName(AnnouncerProfilePath)!);
+            File.WriteAllText(AnnouncerProfilePath, announcer.VolumePercent.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void LoadCallouts()
+    {
+        try
+        {
+            string? nearest = null;
+            for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+            {
+                var full = IOPath.Combine(folder.FullName, "Assets", "Callouts");
+                if (!Directory.Exists(full)) continue;
+                nearest ??= full;
+                // When running from Visual Studio, the source pack is authoritative.
+                if (File.Exists(IOPath.Combine(folder.FullName, "pac-dancegame-demo.csproj")))
+                {
+                    nearest = full;
+                    break;
+                }
+            }
+            callouts = new(nearest is null ? [] : Directory.EnumerateFiles(nearest).OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { callouts = new([]); }
     }
 
     private static string PadProfilePath => IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -995,6 +1075,7 @@ public partial class MainWindow : Window
     private void FinishRound()
     {
         if (!inStage || !started || round is null) return;
+        settlingResults = true;
         round.Advance(duration);
         round.FinishSong();
         ShowResults(round.Failed);
@@ -1016,11 +1097,13 @@ public partial class MainWindow : Window
         ResultsJudges.Text = $"MARVELOUS {c[0]}  ·  PERFECT {c[1]}  ·  GREAT {c[2]}  ·  GOOD {c[3]}  ·  MISS {c[4]}\nHOLD OK {result.Holds}  ·  MAX COMBO {result.BestCombo}";
         Results.Visibility = Visibility.Visible;
         Footer.Text = ResultsControls;
+        announcer.Play(callouts.Result(failed));
     }
 
     private void StopStage()
     {
-        inStage = started = confirmingExit = exitCandidate = false;
+        inStage = started = confirmingExit = exitCandidate = settlingResults = false;
+        announcer.Stop();
         floorMenu.Reset(UiMask);
         ClearInputs();
         preRoll.Reset();

@@ -259,4 +259,55 @@ Test("each note and its receptor share one lane anchor at any stage width", () =
         }
     }
 });
-Console.WriteLine($"{passed} timing, scoring, pad-control and presentation tests passed.");
+Test("MP3 callout names are case-insensitive, optionally spaced, and missing cues are silent", () =>
+{
+    var voices = new CalloutLibrary(["Great.MP3", "hold_ok.mp3", "Song Success.mp3", "song-failed.mp3",
+        "unknown.mp3", "fine.wav", "perfect.wav", "stage-ready.mp3", "go.mp3", "combo-10.txt"]);
+    Check(voices.Count == 6);
+    Check(voices.Step(Judge.Great, false, 0, 1)?.Path == "Great.MP3");
+    Check(voices.Step(Judge.Good, true, 0, 1)?.Path == "hold_ok.mp3");
+    Check(voices.Step(Judge.Perfect, false, 0, 1) is null);
+    Check(voices.Result(false)?.Path == "Song Success.mp3" && voices.Result(true)?.Path == "song-failed.mp3");
+    Check(voices.Ready()?.Priority == CalloutPriority.Ready && voices.Go()?.Priority == CalloutPriority.Go);
+    Check(voices.Preview()?.Key == "great");
+});
+Test("exact numbered calls override judgments and streak wins a shared count", () =>
+{
+    var voices = new CalloutLibrary(["great.mp3", "combo-020.mp3", "streak_20.mp3", "combo-75.mp3", "streak-1.mp3"]);
+    Check(voices.Count == 4);
+    Check(voices.Step(Judge.Great, false, 19, 20)?.Priority == CalloutPriority.Streak);
+    Check(voices.Step(Judge.Great, false, 19, 20)?.Path == "streak_20.mp3");
+    Check(voices.Step(Judge.Great, false, 20, 20)?.Key == "great");
+    Check(voices.Step(Judge.Great, false, 74, 75)?.Path == "combo-75.mp3");
+    Check(voices.Step(Judge.Great, false, 75, 76)?.Key == "great");
+});
+Test("combo-breaker only plays when the player loses a built streak", () =>
+{
+    var voices = new CalloutLibrary(["combo-broken.mp3", "miss.mp3", "good.mp3"]);
+    Check(voices.Step(Judge.Miss, false, 9, 0)?.Key == "miss");
+    Check(voices.Step(Judge.Miss, false, 10, 0)?.Priority == CalloutPriority.Break);
+    Check(voices.Step(Judge.Good, true, 2, 3)?.Key == "good"); // no hold clip: underlying judgement
+});
+Test("announcer serializes voices, gives results priority, and throttles judgment chatter", () =>
+{
+    var gate = new CalloutGate();
+    Check(gate.TryStart(CalloutPriority.Judgement, 0));
+    Check(!gate.TryStart(CalloutPriority.Judgement, .05));
+    gate.Complete();
+    Check(!gate.TryStart(CalloutPriority.Judgement, .2));
+    Check(gate.TryStart(CalloutPriority.Combo, .2));
+    Check(!gate.TryStart(CalloutPriority.Combo, .3));
+    Check(gate.TryStart(CalloutPriority.Streak, .4));
+    Check(gate.TryStart(CalloutPriority.Result, .5));
+    Check(!gate.TryStart(CalloutPriority.Streak, .6));
+    gate.Complete();
+    Check(gate.TryStart(CalloutPriority.Judgement, 1.5));
+    gate.Reset();
+    Check(gate.TryStart(CalloutPriority.Judgement, 1.6));
+});
+Test("an empty pack doesn't need a voice player", () =>
+{
+    var voices = new CalloutLibrary([]);
+    Check(voices.Count == 0 && voices.Preview() is null && voices.Go() is null && voices.Result(true) is null);
+});
+Console.WriteLine($"{passed} timing, scoring, pad-control, presentation and announcer tests passed.");

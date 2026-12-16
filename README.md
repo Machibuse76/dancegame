@@ -44,6 +44,10 @@ Without a chart, Practice generates repeatable Basic, Difficult and Expert patte
 
 You can also adjust Practice BPM with +/− and the first beat with [ / ] before playing. These in-menu adjustments are for the current selection and aren't saved.
 
+## Optional MP3 announcer
+
+Put your own short MP3s in [`Assets/Callouts`](Assets/Callouts/README.md). Use names such as `great.mp3`, `combo-20.mp3`, `streak-25.mp3`, `stage-failed.mp3`, and `stage-clear.mp3`. In Visual Studio, use the folder next to the project file; in the packaged build, use `Assets/Callouts` beside the executable. You only need to add the cues you want. Use **Test announcer** and **Announcer volume** in Cabinet Options to audition the pack and adjust its volume without affecting the song.
+
 ## Timing checks
 
 Run `dotnet run --project tests/PacDancegame.TimingTests.csproj` for the chart parser, timing, hold, scoring, and USB input routing checks. For a Windows smoke test: launch the executable, play Neon Circuit, hit a jump and a hold, fail or finish a stage, then return to the menu. Verify controller input and audio timing on the actual cabinet separately.

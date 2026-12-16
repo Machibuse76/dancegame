@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Remove="tests/**" />
+    <Content Include="Assets/Callouts/**/*.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets/Songs/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

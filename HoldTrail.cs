@@ -47,10 +47,10 @@ internal sealed class HoldTrail : FrameworkElement
         }
 
         painted = true;
-        double x = Width / 2, width = Width * .28;
+        double x = Width / 2, width = Width * .54;
         using var draw = visual.RenderOpen();
         draw.DrawRoundedRectangle(holding ? palette.ActiveHalo : palette.IdleHalo, null,
-            new Rect(x - width * .86, slice.Top, width * 1.72, slice.Length), width * .35, width * .35);
+            new Rect(x - width * .76, slice.Top, width * 1.52, slice.Length), width * .35, width * .35);
         draw.DrawRoundedRectangle(holding ? palette.ActiveCore : palette.IdleCore, null,
             new Rect(x - width / 2, slice.Top, width, slice.Length), width * .19, width * .19);
 

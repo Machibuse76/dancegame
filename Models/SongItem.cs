@@ -7,6 +7,10 @@ public sealed class SongItem
     public string? ChartPath { get; init; }
     public double PracticeBpm { get; init; } = 120;
     public double FirstBeat { get; init; }
+    public bool ConfiguredBpm { get; init; }
+    public bool ConfiguredFirstBeat { get; init; }
+    internal IReadOnlyList<string> PlaybackFiles => VideoPath is { Length: > 0 } video &&
+        !string.Equals(video, FilePath, StringComparison.OrdinalIgnoreCase) ? [video, FilePath] : [FilePath];
     public bool IsDemo { get; init; }
     public double? PreviewStart { get; init; }
     public double? PreviewLength { get; init; }

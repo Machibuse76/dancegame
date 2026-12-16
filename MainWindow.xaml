@@ -338,6 +338,7 @@
       <Canvas ClipToBounds="True" IsHitTestVisible="False">
         <Grid x:Name="BackdropFrame" ClipToBounds="True">
           <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity=".72" />
+          <Image x:Name="StageSoundtrackVideo" Stretch="UniformToFill" Opacity=".84" Visibility="Collapsed"/>
           <MediaElement x:Name="BackdropVideo" Stretch="UniformToFill" IsMuted="True"
                         LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity=".78" Visibility="Collapsed"/>
         </Grid>

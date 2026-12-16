@@ -135,7 +135,7 @@ public partial class MainWindow
     {
         if (selectedSong is { } song && Menu.IsVisible && !inStage && !Results.IsVisible &&
             !Attract.IsVisible && !PadOptions.IsVisible && !calibratingTiming && !calibrating && IsActive)
-            preview.Queue(song.FilePath, hookTags, new(song.PreviewStart, song.PreviewLength), interfaceClock.Elapsed.TotalSeconds);
+            preview.Queue(song, hookTags, new(song.PreviewStart, song.PreviewLength), interfaceClock.Elapsed.TotalSeconds);
         else preview.Stop();
     }
 }

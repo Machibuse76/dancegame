@@ -8,7 +8,7 @@ A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and ti
 
 1. On Windows, unzip the Windows build and run `PacDancegameDemo.exe`, or install .NET 8 and run `dotnet run --project pac-dancegame-demo.csproj`.
 2. Browse the **Song Wheel** with ↑/↓ (or the mouse wheel) and pick **Neon Circuit** or a track from your library. The active card shows BPM and chart count, with large P1/P2 difficulty cards, level meters, and any saved local best. Use ←/→ on each player's pad or the card's mouse buttons to change that player's chart. Pause on a song to hear a short hook.
-3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail. Hold tails sparkle as they approach and brighten while held. Turning off Windows animations leaves a static glow and sparkle pattern.
+3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail. Wide hold tails sparkle as they approach and brighten while held. Turning off Windows animations leaves a static glow and sparkle pattern.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
 Hits build your streak. The rails light up and a short banner appears at **10, 25, 50, and 100**. A miss clears the effect and starts the streak over. Toggle **Streak effects** in Cabinet Options to keep the counter without the light or pop-up. The effects don't change scoring.
@@ -63,11 +63,11 @@ Attract excerpts are limited to 5–30 seconds where the track permits and skip 
 
 ## Existing songs and charts
 
-Keep one folder per track under `Assets/Songs`, next to the executable or in the source checkout. An MP3 or PCM WAV is required. A `title.png`, `title.jpg` or `title.jpeg` is optional; other images cycle during play. An optional MP4 plays muted in the brighter, wider stage backdrop. Cabinet Options offers three background visibility levels. An unreadable MP4 falls back to the song images.
+Keep one folder per track under `Assets/Songs`, next to the executable or in the source checkout. A single MP4 with an audio track is enough. When a folder contains both video and standalone audio, the game tries the MP4 soundtrack first and falls back to the MP3 or PCM WAV if the MP4 is silent (no audio stream), missing, or unreadable. A `title.png`, `title.jpg` or `title.jpeg` is optional; other images cycle during play. When using the MP4 soundtrack, its picture and audio share one player and playback clock. If standalone audio is used, the MP4 can still play muted behind the lanes. Cabinet Options offers three background visibility levels. An unreadable MP4 falls back to the song images.
 
 Add one StepMania `.sm` file alongside that track for authored four-panel `dance-single` charts. If there are multiple audio files, use the same basename for the music and chart. The importer handles measure subdivisions, BPM changes, offsets, stops, taps, jumps and holds. Mines and other non-step symbols are ignored; rolls, SSC and multiplayer charts aren't supported.
 
-Without a chart, Practice generates repeatable Basic, Difficult and Expert patterns (not automatic beat detection). Difficulty changes the steps and scroll approach, not the tempo. Set BPM and first beat in optional `song.settings.json`:
+Without a chart, Practice estimates BPM and the first beat from the soundtrack it actually plays (MP4 first, then standalone audio). Estimated BPM is marked with a ~. If audio analysis does not find a steady beat, Practice uses 120 BPM and a zero offset unless you've entered values. This is tempo detection, not automatic authored choreography. Difficulty changes the generated steps and scroll approach, not the tempo. A StepMania chart keeps its own timing: the MP4 and backup MP3 should be the same edit and start at the same point. Override BPM and/or first beat in optional `song.settings.json`:
 
 ```json
 { "bpm": 128, "firstBeatSeconds": 0.58 }

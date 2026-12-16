@@ -494,4 +494,32 @@ Test("hold sparkle phase stays in range and freezes with reduced motion", () =>
         Check(HoldTrailSlice.SparklePhase(time, true, true) is >= 0 and < 1);
     }
 });
+Test("soundtrack candidates favor MP4, fall back to audio, and don't revisit MP4-only files", () =>
+{
+    var mixed = new PacDancegameDemo.Models.SongItem { Name = "Example", FilePath = "song.mp3", VideoPath = "song.mp4" };
+    Check(mixed.PlaybackFiles.SequenceEqual(new[] { "song.mp4", "song.mp3" }));
+    var videoOnly = new PacDancegameDemo.Models.SongItem { Name = "Example", FilePath = "Song.mp4", VideoPath = "song.mp4" };
+    Check(videoOnly.PlaybackFiles.SequenceEqual(new[] { "Song.mp4" }));
+    var audioOnly = new PacDancegameDemo.Models.SongItem { Name = "Example", FilePath = "song.wav" };
+    Check(audioOnly.PlaybackFiles.SequenceEqual(new[] { "song.wav" }));
+});
+Test("tempo analysis measures the beat grid and rejects silence", () =>
+{
+    Check(TempoEstimator.FromEnvelope(new double[2400]) is null);
+    foreach (double bpm in new[] { 85d, 113, 120, 128, 145, 170 })
+    {
+        var envelope = new double[3000];
+        double beat = 60 / bpm;
+        for (double when = .31; when < 29.9; when += beat)
+        {
+            int n = (int)Math.Round(100 * when);
+            envelope[n] = .7;
+            envelope[n + 1] = .3;
+            envelope[n + 2] = .1;
+        }
+        var estimate = TempoEstimator.FromEnvelope(envelope);
+        Check(estimate is { } got && Math.Abs(got.Bpm - bpm) < .8);
+        Check(estimate is { } phase && Math.Abs(phase.FirstBeat - .31) < .04);
+    }
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
     private static readonly double[] Angles = [-90, 180, 0, 90];
 
-    private readonly MediaPlayer player = new();
     private readonly CalloutPlayer announcer = new();
     private CalloutLibrary callouts = new([]);
     private bool settlingResults;
@@ -77,8 +76,8 @@ public partial class MainWindow : Window
     private sealed class PlaylistSettings
     {
         public PlaylistSettings() { }
-        public double Bpm { get; set; } = 120;
-        public double FirstBeatSeconds { get; set; }
+        public double Bpm { get; set; } = double.NaN;
+        public double FirstBeatSeconds { get; set; } = double.NaN;
         public double? PreviewStartSeconds { get; set; }
         public double? PreviewLengthSeconds { get; set; }
     }
@@ -98,9 +97,7 @@ public partial class MainWindow : Window
             Receptors.Children.Add(targets[i]);
         }
         Stage.SizeChanged += (_, e) => { UpdateStageViewport(e.NewSize); ResizeDuo(e.NewSize); };
-        player.MediaOpened += (_, _) => PrepareRound();
-        player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
-        player.MediaEnded += (_, _) => FinishRound();
+        preview.SourceOpened += OnPreviewSourceOpened;
         BackdropVideo.MediaFailed += (_, _) => { videoFailed = true; BackdropVideo.Visibility = Visibility.Collapsed; };
         BackdropVideo.MediaEnded += (_, _) =>
         {
@@ -167,7 +164,7 @@ public partial class MainWindow : Window
         if (songs.Count == 0)
         {
             StartButton.IsEnabled = false;
-            MenuHint.Text = "Add an MP3 or WAV to Assets/Songs and relaunch.";
+            MenuHint.Text = "Add an MP4, MP3, or WAV to Assets/Songs and relaunch.";
         }
     }
 
@@ -190,7 +187,11 @@ public partial class MainWindow : Window
         string? sm = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".sm", StringComparison.OrdinalIgnoreCase));
         var audio = files.FirstOrDefault(f => Audio(f) && IOPath.GetFileNameWithoutExtension(f)
             .Equals(IOPath.GetFileNameWithoutExtension(sm), StringComparison.OrdinalIgnoreCase)) ?? files.FirstOrDefault(Audio);
-        if (audio is null) return null;
+        string? video = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
+            IOPath.GetFileNameWithoutExtension(f).Equals(IOPath.GetFileNameWithoutExtension(audio ?? sm), StringComparison.OrdinalIgnoreCase))
+            ?? files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".mp4", StringComparison.OrdinalIgnoreCase));
+        string? identity = audio ?? video;
+        if (identity is null) return null;
         string? title = files.FirstOrDefault(f => Picture(f) && IOPath.GetFileNameWithoutExtension(f).Equals("title", StringComparison.OrdinalIgnoreCase));
         PlaylistSettings config = new();
         string json = IOPath.Combine(folder, "song.settings.json");
@@ -204,11 +205,13 @@ public partial class MainWindow : Window
         catch (IOException) { }
         return new SongItem
         {
-            Name = IOPath.GetFileNameWithoutExtension(audio), FilePath = audio, ImagePath = title,
-            ChartPath = sm, VideoPath = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".mp4", StringComparison.OrdinalIgnoreCase)),
+            Name = IOPath.GetFileNameWithoutExtension(identity), FilePath = identity, ImagePath = title,
+            ChartPath = sm, VideoPath = video,
             BackgroundImages = files.Where(f => Picture(f) && f != title).ToList(),
             PracticeBpm = double.IsFinite(config.Bpm) ? Math.Clamp(config.Bpm, 40, 300) : 120,
             FirstBeat = double.IsFinite(config.FirstBeatSeconds) ? Math.Clamp(config.FirstBeatSeconds, -60, 60) : 0,
+            ConfiguredBpm = double.IsFinite(config.Bpm),
+            ConfiguredFirstBeat = double.IsFinite(config.FirstBeatSeconds),
             PreviewStart = config.PreviewStartSeconds,
             PreviewLength = config.PreviewLengthSeconds
         };
@@ -219,6 +222,8 @@ public partial class MainWindow : Window
         if (songIndex < 0 || songIndex >= librarySongs.Count || inStage) return;
         var song = librarySongs[songIndex];
         selectedSong = song;
+        manualBpm = manualBeat = estimatedBpm = false;
+        sourceLabel = "";
         TrackTitle.Text = song.Name;
         TrackIndex.Text = $"{songIndex + 1:00} / {librarySongs.Count:00}";
         Cover.Source = ReadImage(song.ImagePath);
@@ -254,9 +259,10 @@ public partial class MainWindow : Window
     {
         if (selectedSong is null) return;
         TrackDetails.Text = selectedSong.IsDemo ? "AUTHORED SHOWCASE   /   120 BPM   /   3 CHARTS"
-            : practice ? $"PRACTICE   /   {settings.Bpm:0.##} BPM   /   FIRST BEAT {settings.FirstBeatSeconds:0.000} s"
+            : practice ? $"PRACTICE   /   {(estimatedBpm ? "~" : "")}{settings.Bpm:0.##} BPM   /   FIRST BEAT {settings.FirstBeatSeconds:0.000} s"
             : SelectedChart is Chart chart ? $"STEP CHART   /   STARTS AT {chart.Bpm:0.##} BPM   /   {chart.Steps.Count} NOTES"
             : "CHART UNAVAILABLE";
+        if (sourceLabel.Length > 0) TrackDetails.Text += $"   /   {sourceLabel} AUDIO";
     }
 
     private void OnStartClick(object sender, RoutedEventArgs e) => BeginRound();
@@ -300,7 +306,8 @@ public partial class MainWindow : Window
         GrooveValue.Text = "65%";
         Groove.Foreground = Brushes.GreenYellow;
         Backdrop.Source = ReadImage(selectedSong.ImagePath);
-        player.Open(new Uri(selectedSong.FilePath));
+        stageSourceIndex = 0;
+        OpenStageSource();
         UpdateStageViewport(Stage.RenderSize);
         ResizeDuo(Stage.RenderSize);
     }
@@ -331,6 +338,7 @@ public partial class MainWindow : Window
         PollCalibrationCancel();
         UpdateAttract();
         preview.Tick(interfaceClock.Elapsed.TotalSeconds);
+        if (inStage && stageOpening && interfaceClock.Elapsed.TotalSeconds >= stageOpenDeadline) OpenStageSource();
         if (inStage) LightReceptors();
         if (!inStage || round is null || confirmingExit) return;
         if (!started && preRoll.Elapsed.TotalSeconds >= 3)
@@ -340,7 +348,7 @@ public partial class MainWindow : Window
             scrollClock.Reset();
             player.Play();
             announcer.Play(callouts.Go());
-            if (selectedSong?.VideoPath is { } video)
+            if (StageSoundtrackVideo.Source is null && selectedSong?.VideoPath is { } video)
             {
                 BackdropVideo.Visibility = Visibility.Visible;
                 BackdropVideo.Source = new Uri(video);
@@ -617,10 +625,10 @@ public partial class MainWindow : Window
         {
             switch (e.Key)
             {
-                case Key.OemPlus: case Key.Add: settings.Bpm = Math.Min(300, settings.Bpm + 1); break;
-                case Key.OemMinus: case Key.Subtract: settings.Bpm = Math.Max(40, settings.Bpm - 1); break;
-                case Key.OemOpenBrackets: settings.FirstBeatSeconds = Math.Max(-60, settings.FirstBeatSeconds - .025); break;
-                case Key.OemCloseBrackets: settings.FirstBeatSeconds = Math.Min(60, settings.FirstBeatSeconds + .025); break;
+                case Key.OemPlus: case Key.Add: manualBpm = true; estimatedBpm = false; settings.Bpm = Math.Min(300, settings.Bpm + 1); break;
+                case Key.OemMinus: case Key.Subtract: manualBpm = true; estimatedBpm = false; settings.Bpm = Math.Max(40, settings.Bpm - 1); break;
+                case Key.OemOpenBrackets: manualBeat = true; settings.FirstBeatSeconds = Math.Max(-60, settings.FirstBeatSeconds - .025); break;
+                case Key.OemCloseBrackets: manualBeat = true; settings.FirstBeatSeconds = Math.Min(60, settings.FirstBeatSeconds + .025); break;
                 default: return;
             }
             RefreshTrackDetails();
@@ -958,8 +966,8 @@ public partial class MainWindow : Window
         if (row == OptionAttractVolume) { attractSettings.Volume = Math.Clamp(attractSettings.Volume + delta * 5, 0, 100); attractSettings.Save(); }
         if (practice && selectedSong?.IsDemo == false)
         {
-            if (row == 3) settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300);
-            if (row == 4) settings.FirstBeatSeconds = Math.Clamp(settings.FirstBeatSeconds + delta * .025, -60, 60);
+            if (row == 3) { manualBpm = true; estimatedBpm = false; settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300); }
+            if (row == 4) { manualBeat = true; settings.FirstBeatSeconds = Math.Clamp(settings.FirstBeatSeconds + delta * .025, -60, 60); }
             RefreshTrackDetails();
         }
         UpdateOptions(row);
@@ -1008,7 +1016,7 @@ public partial class MainWindow : Window
 
     private void ApplyVideoLevel()
     {
-        BackdropVideo.Opacity = new[] { .42, .84, 1.0 }[videoLevel];
+        StageSoundtrackVideo.Opacity = BackdropVideo.Opacity = new[] { .42, .84, 1.0 }[videoLevel];
         Backdrop.Opacity = new[] { .38, .73, .92 }[videoLevel];
         FieldContrast.Background = new SolidColorBrush(Color.FromArgb(new byte[] { 166, 69, 32 }[videoLevel], 7, 9, 24));
     }
@@ -1155,7 +1163,8 @@ public partial class MainWindow : Window
 
     private void CycleBackdrop(double now)
     {
-        if (selectedSong is not { } song || (song.VideoPath is not null && !videoFailed) || song.BackgroundImages.Count == 0) return;
+        if (selectedSong is not { } song || StageSoundtrackVideo.Source is not null ||
+            (song.VideoPath is not null && !videoFailed) || song.BackgroundImages.Count == 0) return;
         int index = (int)(now / 6) % song.BackgroundImages.Count;
         if (index == lastBackdrop) return;
         lastBackdrop = index;
@@ -1235,6 +1244,9 @@ public partial class MainWindow : Window
         secondMenu.Reset(SecondMask);
         ClearInputs();
         preRoll.Reset();
+        stageOpening = false;
+        StageSoundtrackVideo.Source = null;
+        StageSoundtrackVideo.Visibility = Visibility.Collapsed;
         player.Close();
         BackdropVideo.Close();
         BackdropVideo.Source = null;

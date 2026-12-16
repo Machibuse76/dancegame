@@ -45,12 +45,13 @@ internal sealed class AttractSettings
 
 internal sealed class AttractPresentation
 {
-    private enum Phase { Off, Marquee, Loading, Seeking, Demo }
+    private enum Phase { Off, Marquee, Loading, Analyzing, Seeking, Demo }
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly ScrollClock scroll = new();
     private readonly DuoDeck deck = new(1, "AUTOPLAY DEMO");
     private readonly Canvas canvas = new() { ClipToBounds = true, IsHitTestVisible = false };
     private readonly Grid mediaFrame = new() { ClipToBounds = true };
+    private readonly Image soundtrackPicture = new() { Stretch = Stretch.UniformToFill, Opacity = .68, Visibility = Visibility.Collapsed };
     private readonly Image picture = new() { Stretch = Stretch.UniformToFill, Opacity = .44 };
     private readonly MediaElement video = new()
     {
@@ -67,7 +68,7 @@ internal sealed class AttractPresentation
     private readonly AttractSettings settings;
     private IReadOnlyList<SongItem> playlist = [];
     private readonly bool[] lamps = new bool[4];
-    private int index = -1, pictureIndex;
+    private int index = -1, pictureIndex, mediaIndex;
     private Phase phase;
     private MediaPlayer? music;
     private SongItem? candidate;
@@ -81,6 +82,7 @@ internal sealed class AttractPresentation
     {
         this.settings = settings;
         mediaFrame.Children.Add(picture);
+        mediaFrame.Children.Add(soundtrackPicture);
         mediaFrame.Children.Add(video);
         View.Children.Add(canvas);
         canvas.Children.Add(mediaFrame);
@@ -169,13 +171,13 @@ internal sealed class AttractPresentation
                 if (now >= deadline) OpenNext();
                 break;
             case Phase.Loading:
-                if (now >= deadline) ShowMarquee();
+                if (now >= deadline) TrySource();
                 break;
             case Phase.Seeking:
                 if (music is not { } ready || segment is not { } cut) { ShowMarquee(); break; }
                 double position = ready.Position.TotalSeconds;
                 if (position >= cut.Start - .075 && position <= cut.End - .22) BeginDemo(now, position);
-                else if (now >= deadline) ShowMarquee();
+                else if (now >= deadline) TrySource();
                 break;
             case Phase.Demo:
                 if (music is not { } playing || segment is not { } part || autoplay is not { } auto) { ShowMarquee(); break; }
@@ -202,33 +204,49 @@ internal sealed class AttractPresentation
         if (playlist.Count == 0) { deadline = clock.Elapsed.TotalSeconds + 4; return; }
         index = (index + 1) % playlist.Count;
         var track = playlist[index];
-        if (!File.Exists(track.FilePath)) { ShowMarquee(); return; }
         candidate = track;
+        mediaIndex = 0;
+        TrySource();
+    }
+
+    private void TrySource()
+    {
+        if (candidate is not { } track || mediaIndex >= track.PlaybackFiles.Count) { ShowMarquee(); return; }
+        string path = track.PlaybackFiles[mediaIndex++];
+        var old = music;
+        music = null;
+        if (old is not null) { old.Volume = 0; old.Close(); }
         phase = Phase.Loading;
         deadline = clock.Elapsed.TotalSeconds + 5;
         detail.Text = $"NEXT DEMO  /  {track.Name.ToUpperInvariant()}";
         var next = new MediaPlayer { Volume = 0 };
         music = next;
-        next.MediaOpened += (_, _) => { if (ReferenceEquals(music, next)) OnOpened(track, next); };
-        next.MediaFailed += (_, _) => { if (ReferenceEquals(music, next)) ShowMarquee(); };
-        next.MediaEnded += (_, _) => { if (ReferenceEquals(music, next)) ShowMarquee(); };
-        try
+        next.MediaOpened += (_, _) => { if (ReferenceEquals(music, next)) OnOpened(track, next, path); };
+        next.MediaFailed += (_, _) => { if (ReferenceEquals(music, next)) TrySource(); };
+        next.MediaEnded += (_, _) =>
         {
-            next.Open(new Uri(track.FilePath, UriKind.Absolute));
-            if (ReferenceEquals(music, next)) next.Play();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+            if (!ReferenceEquals(music, next)) return;
+            if (phase is Phase.Loading or Phase.Seeking) TrySource();
+            else ShowMarquee();
+        };
+        if (!SongSoundtrack.Open(next, path))
         {
-            if (ReferenceEquals(music, next)) ShowMarquee();
+            if (music == next) TrySource();
         }
     }
 
-    private void OnOpened(SongItem track, MediaPlayer opened)
+    private async void OnOpened(SongItem track, MediaPlayer opened, string path)
     {
-        if (phase != Phase.Loading || !opened.NaturalDuration.HasTimeSpan) return;
+        if (phase != Phase.Loading) return;
+        if (!SongSoundtrack.Usable(opened)) { TrySource(); return; }
+        phase = Phase.Analyzing;
         double duration = opened.NaturalDuration.TimeSpan.TotalSeconds;
+        var tempo = await SongSoundtrack.TempoFor(track, path, 2);
+        if (phase != Phase.Analyzing || music != opened) return;
         AttractPreview standard = default;
-        Chart chart = track.IsDemo ? Showcase.Charts[1] : Charts.Practice(1, track.PracticeBpm, track.FirstBeat, duration);
+        Chart chart = track.IsDemo ? Showcase.Charts[1] : Charts.Practice(1,
+            track.ConfiguredBpm ? track.PracticeBpm : tempo?.Bpm ?? track.PracticeBpm,
+            track.ConfiguredFirstBeat ? track.FirstBeat : tempo?.FirstBeat ?? track.FirstBeat, duration);
         if (track.ChartPath is { } file)
         {
             try
@@ -250,6 +268,7 @@ internal sealed class AttractPresentation
         phase = Phase.Seeking;
         deadline = clock.Elapsed.TotalSeconds + 2.5;
         opened.Position = TimeSpan.FromSeconds(excerpt.Start);
+        opened.Play();
     }
 
     private void BeginDemo(double now, double position)
@@ -265,7 +284,9 @@ internal sealed class AttractPresentation
         marquee.Visibility = Visibility.Collapsed;
         deck.View.Visibility = songPlaque.Visibility = Visibility.Visible;
         picture.Source = ImageFor(candidate.ImagePath ?? candidate.BackgroundImages.FirstOrDefault());
-        if (candidate.VideoPath is { } path)
+        soundtrackPicture.Source = SongSoundtrack.Picture(music);
+        soundtrackPicture.Visibility = soundtrackPicture.Source is null ? Visibility.Collapsed : Visibility.Visible;
+        if (soundtrackPicture.Source is null && candidate.VideoPath is { } path)
         {
             video.Visibility = Visibility.Visible;
             video.Source = new Uri(path, UriKind.Absolute);
@@ -275,13 +296,15 @@ internal sealed class AttractPresentation
 
     private void RefreshPicture(double now)
     {
-        if (now < nextPicture || video.IsVisible || candidate is not { } track || track.BackgroundImages.Count == 0) return;
+        if (now < nextPicture || video.IsVisible || soundtrackPicture.IsVisible || candidate is not { } track || track.BackgroundImages.Count == 0) return;
         picture.Source = ImageFor(track.BackgroundImages[pictureIndex++ % track.BackgroundImages.Count]);
         nextPicture = now + 5;
     }
 
     private void CloseMedia()
     {
+        soundtrackPicture.Source = null;
+        soundtrackPicture.Visibility = Visibility.Collapsed;
         var old = music;
         music = null;
         if (old is not null)

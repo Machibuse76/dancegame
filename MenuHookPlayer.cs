@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using PacDancegameDemo.Models;
 
 namespace PacDancegameDemo;
 
@@ -9,14 +10,18 @@ internal sealed class MenuHookPlayer
     private enum Phase { Idle, Debounce, Opening, Seeking, Playing }
     private Phase phase;
     private MediaPlayer? player;
-    private string? path;
+    private SongItem? track;
+    private int sourceIndex;
+    public string? OpenSource { get; private set; }
+    public event Action<SongItem, string>? SourceOpened;
     private AttractPreview tags, overrides;
     private double deadline, time, start, end;
 
-    public void Queue(string file, AttractPreview metadata, AttractPreview settings, double now)
+    public void Queue(SongItem song, AttractPreview metadata, AttractPreview settings, double now)
     {
         Stop();
-        path = file;
+        track = song;
+        sourceIndex = 0;
         tags = metadata;
         overrides = settings;
         time = now;
@@ -29,7 +34,8 @@ internal sealed class MenuHookPlayer
         phase = Phase.Idle;
         var old = player;
         player = null;
-        path = null;
+        OpenSource = null;
+        track = null;
         if (old is not null) { old.Volume = 0; old.Close(); }
     }
 
@@ -37,7 +43,7 @@ internal sealed class MenuHookPlayer
     {
         time = now;
         if (phase == Phase.Debounce && now >= deadline) Open();
-        if (phase == Phase.Opening && now >= deadline) { Stop(); return; }
+        if (phase == Phase.Opening && now >= deadline) { Open(); return; }
         if (player is not { } media) return;
         double position = media.Position.TotalSeconds;
         if (phase == Phase.Seeking)
@@ -47,7 +53,7 @@ internal sealed class MenuHookPlayer
                 phase = Phase.Playing;
                 deadline = now + end - position + 1;
             }
-            else if (now >= deadline) Stop();
+            else if (now >= deadline) { Open(); return; }
         }
         if (phase != Phase.Playing) return;
         if (position >= end || now >= deadline) { Stop(); return; }
@@ -57,7 +63,12 @@ internal sealed class MenuHookPlayer
 
     private void Open()
     {
-        if (path is null) { Stop(); return; }
+        if (track is not { } song || sourceIndex >= song.PlaybackFiles.Count) { Stop(); return; }
+        string path = song.PlaybackFiles[sourceIndex++];
+        var old = player;
+        player = null;
+        OpenSource = null;
+        if (old is not null) { old.Volume = 0; old.Close(); }
         var media = new MediaPlayer { Volume = 0 };
         player = media;
         phase = Phase.Opening;
@@ -65,27 +76,30 @@ internal sealed class MenuHookPlayer
         media.MediaOpened += (_, _) =>
         {
             if (player != media || phase != Phase.Opening) return;
-            if (!media.NaturalDuration.HasTimeSpan ||
+            if (!SongSoundtrack.Usable(media) ||
                 SongWheelRules.Hook(media.NaturalDuration.TimeSpan.TotalSeconds, tags, overrides) is not { } cut)
             {
-                Stop();
+                Open();
                 return;
             }
             (start, end) = cut;
             media.Position = TimeSpan.FromSeconds(start);
             phase = Phase.Seeking;
             deadline = time + 2.5;
+            OpenSource = path;
+            SourceOpened?.Invoke(song, path);
         };
-        media.MediaFailed += (_, _) => { if (player == media) Stop(); };
-        media.MediaEnded += (_, _) => { if (player == media) Stop(); };
-        try
+        media.MediaFailed += (_, _) => { if (player == media) Open(); };
+        media.MediaEnded += (_, _) =>
         {
-            media.Open(new Uri(path, UriKind.Absolute));
-            if (player == media) media.Play();
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or System.IO.IOException)
+            if (player != media) return;
+            if (phase is Phase.Opening or Phase.Seeking) Open();
+            else Stop();
+        };
+        if (!SongSoundtrack.Open(media, path))
         {
-            if (player == media) Stop();
+            if (player == media) Open();
         }
+        else if (player == media) media.Play();
     }
 }

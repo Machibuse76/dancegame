@@ -140,6 +140,7 @@ public partial class MainWindow : Window
             CompositionTarget.Rendering -= Render;
             inStage = false;
             announcer.Stop();
+            StopStageLeds();
             player.Close();
             preview.Stop();
             BackdropVideo.Close();
@@ -301,6 +302,7 @@ public partial class MainWindow : Window
         Notes.Children.Clear();
         Menu.Visibility = Visibility.Collapsed;
         Stage.Visibility = Visibility.Visible;
+        StopStageLeds();
         ApplyRoundModifiers();
         ScreenTitle.Text = CabinetShow.StageTitle(arcade);
         StageIntro.Visibility = stageMascot.View.Visibility = Visibility.Collapsed;
@@ -387,6 +389,7 @@ public partial class MainWindow : Window
         }
         double now = Clock();
         UpdateStageShow(now);
+        UpdateStageLeds(now);
         if (started)
         {
             if (AdvancePlayers(now)) { ShowResults(true); return; }
@@ -904,6 +907,8 @@ public partial class MainWindow : Window
         if (confirmingExit) return;
         confirmingExit = true;
         StageIntro.Visibility = Visibility.Collapsed;
+        stageLedResponse.Reset();
+        StageLeds.Paint(0, 0, timing.MusicLeds);
         announcer.Stop();
         cabinetSounds.Stop();
         exitCandidate = false;
@@ -992,6 +997,7 @@ public partial class MainWindow : Window
             attractSettings.Volume == 0 ? "Attract volume   •   MUTE" : $"Attract volume   •   {attractSettings.Volume}%",
             "Exit game",
             cabinetSounds.Volume == 0 ? "Cabinet sounds   •   MUTE" : $"Cabinet sounds   •   {cabinetSounds.Volume}%",
+            $"Music LED bars   •   {(timing.MusicLeds ? "ON" : "OFF")}",
             "Song high scores"
         };
         PadOptionList.SelectedIndex = row;
@@ -1023,6 +1029,7 @@ public partial class MainWindow : Window
         if (row == OptionSpeed) { timing.ScrollMultiplier = Math.Clamp(Math.Round(timing.ScrollMultiplier + delta * .1, 1), .5, 3); timing.Save(); }
         if (row == OptionSet) { arcadeOn = delta > 0; arcade = null; UpdateArcadeMenu(); }
         if (row == OptionAttractEnabled) { attractSettings.Enabled = delta > 0; attractSettings.Save(); }
+        if (row == OptionMusicLeds) SetMusicLeds(delta > 0);
         if (row == OptionCabinetSound) cabinetSounds.SetVolume(cabinetSounds.Volume + delta * 5);
         if (row == OptionAttractVolume) { attractSettings.Volume = Math.Clamp(attractSettings.Volume + delta * 5, 0, 100); attractSettings.Save(); }
         if (practice && selectedSong?.IsDemo == false)
@@ -1077,6 +1084,7 @@ public partial class MainWindow : Window
                 cabinetSounds.Play(CabinetCue.Wheel);
                 UpdateOptions(OptionCabinetSound);
                 break;
+            case OptionMusicLeds: SetMusicLeds(!timing.MusicLeds); UpdateOptions(OptionMusicLeds); break;
             case OptionLeaderboard: OpenSongScores(); break;
         }
     }
@@ -1303,6 +1311,7 @@ public partial class MainWindow : Window
         inStage = started = confirmingExit = exitCandidate = settlingResults = false;
         revealStarted = -1;
         stageBeat = null;
+        StopStageLeds();
         StageIntro.Visibility = stageMascot.View.Visibility = Visibility.Collapsed;
         cabinetSounds.Stop();
         announcer.Stop();

@@ -14,6 +14,7 @@ public partial class MainWindow
 
     private void OpenStageSource()
     {
+        StopStageLeds();
         var old = player;
         player = new MediaPlayer();
         old.Close();
@@ -33,6 +34,7 @@ public partial class MainWindow
             if (!inStage || player != opening || !stageOpening) return;
             if (!SongSoundtrack.Usable(opening)) { OpenStageSource(); return; }
             stageOpening = false;
+            OpenStageLeds(source, opening.NaturalDuration.TimeSpan.TotalSeconds);
             var tempo = await SongSoundtrack.TempoFor(song, source, 2.5);
             if (!inStage || player != opening || !ReferenceEquals(song, selectedSong)) return;
             SetTrackTiming(song, source, tempo);

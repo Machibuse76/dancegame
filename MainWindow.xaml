@@ -1,6 +1,7 @@
 <Window x:Class="PacDancegameDemo.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PacDancegameDemo"
     Title="Rhythm Game" Width="1280" Height="760" MinWidth="860" MinHeight="570"
     Background="#321B63" Foreground="#F5F5FF" FontFamily="Bahnschrift, Segoe UI" WindowStartupLocation="CenterScreen"
     WindowStyle="None" WindowState="Maximized" UseLayoutRounding="True"
@@ -306,6 +307,7 @@
                         LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity=".78" Visibility="Collapsed"/>
         </Grid>
       </Canvas>
+      <local:StageLedBars x:Name="StageLeds"/>
       <!-- The stage owns these three fixed rectangles. HUD text never participates in field sizing. -->
       <Canvas x:Name="StageSurface" UseLayoutRounding="False" ClipToBounds="True">
         <StackPanel x:Name="LeftHud" ClipToBounds="True">

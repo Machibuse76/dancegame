@@ -49,6 +49,9 @@ internal sealed class AttractPresentation
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly ScrollClock scroll = new();
     private readonly DuoDeck deck = new(1, "AUTOPLAY DEMO");
+    private readonly StageLedBars ledBars = new();
+    private readonly SongLedReader ledReader = new();
+    private readonly LedResponse ledResponse = new();
     private readonly Canvas canvas = new() { ClipToBounds = true, IsHitTestVisible = false };
     private readonly Grid mediaFrame = new() { ClipToBounds = true };
     private readonly Image soundtrackPicture = new() { Stretch = Stretch.UniformToFill, Opacity = .68, Visibility = Visibility.Collapsed };
@@ -80,6 +83,7 @@ internal sealed class AttractPresentation
     public Grid View { get; } = new() { ClipToBounds = true };
     public bool Running => phase != Phase.Off;
     public bool StreakEffects { get; set; } = true;
+    public bool MusicLeds { get; set; } = true;
 
     public AttractPresentation(AttractSettings settings, ImageSource mascot)
     {
@@ -129,6 +133,7 @@ internal sealed class AttractPresentation
         };
         cue.Text = "STEP TO START   /   FREE PLAY";
         View.Children.Add(bottom);
+        View.Children.Add(ledBars);
         View.SizeChanged += (_, e) => Resize(e.NewSize);
         video.MediaOpened += (_, _) =>
         {
@@ -194,6 +199,8 @@ internal sealed class AttractPresentation
                 double at = playing.Position.TotalSeconds;
                 if (at >= part.End || now >= deadline) { ShowMarquee(); break; }
                 lastPosition = Math.Max(lastPosition, at);
+                var lights = ledResponse.Update(ledReader.At(lastPosition), now);
+                ledBars.Paint(lights.Bass, lights.Music, MusicLeds);
                 double fade = Math.Min(Math.Clamp((lastPosition - part.Start) / .18, 0, 1),
                     Math.Clamp((part.End - lastPosition) / .35, 0, 1));
                 playing.Volume = settings.Volume / 100d * fade;
@@ -230,6 +237,7 @@ internal sealed class AttractPresentation
         var old = music;
         music = null;
         if (old is not null) { old.Volume = 0; old.Close(); }
+        ResetLeds();
         phase = Phase.Loading;
         deadline = clock.Elapsed.TotalSeconds + 5;
         detail.Text = $"NEXT DEMO  /  {track.Name.ToUpperInvariant()}";
@@ -255,6 +263,7 @@ internal sealed class AttractPresentation
         if (!SongSoundtrack.Usable(opened)) { TrySource(); return; }
         phase = Phase.Analyzing;
         double duration = opened.NaturalDuration.TimeSpan.TotalSeconds;
+        if (MusicLeds && SystemParameters.ClientAreaAnimation) ledReader.Begin(path, duration);
         var tempo = await SongSoundtrack.TempoFor(track, path, 2);
         if (phase != Phase.Analyzing || music != opened) return;
         AttractPreview standard = default;
@@ -316,8 +325,16 @@ internal sealed class AttractPresentation
         nextPicture = now + 5;
     }
 
+    private void ResetLeds()
+    {
+        ledReader.Dispose();
+        ledResponse.Reset();
+        ledBars.Paint(0, 0, false);
+    }
+
     private void CloseMedia()
     {
+        ResetLeds();
         soundtrackPicture.Source = null;
         soundtrackPicture.Visibility = Visibility.Collapsed;
         var old = music;

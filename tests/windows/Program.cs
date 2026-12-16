@@ -17,6 +17,8 @@ internal static class Program
         Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;
         var field = Get<FrameworkElement>("FieldContrast");
         var targets = Get<Canvas>("Receptors");
+        var edgeLeds = Get<FrameworkElement>("StageLeds");
+        var paintLeds = edgeLeds.GetType().GetMethod("Paint")!;
         void Layout(Size size)
         {
             root.Measure(size);
@@ -64,6 +66,8 @@ internal static class Program
             double[] xs = targets.Children.Cast<UIElement>().Select(Canvas.GetLeft).ToArray();
             if (window.FindResource("KickMascot") is not System.Windows.Media.DrawingImage)
                 throw new Exception("Missing cartoon marquee artwork.");
+            if (edgeLeds.IsHitTestVisible || edgeLeds.ActualWidth != Get<Grid>("Stage").ActualWidth)
+                throw new Exception("The stage LED rail layer does not fit or blocks controls.");
             if (fieldWidth <= 0 || xs.Length != 4 || xs.Any(double.IsNaN))
                 throw new Exception("The WPF layout was not initialized.");
             for (int i = 0; i < 20; i++)
@@ -71,6 +75,7 @@ internal static class Program
                 Get<TextBlock>("StreakStatus").Text = i % 2 == 0 ? "NEXT 10" : "OVERDRIVE / 50";
                 Get<TextBlock>("StreakValue").Text = i % 2 == 0 ? "1" : "200";
                 Get<TextBlock>("Countdown").Text = i % 2 == 0 ? "" : "LEAVE STAGE?";
+                paintLeds.Invoke(edgeLeds, [i / 20d, (19 - i) / 20d, true]);
                 Get<Grid>("StageIntro").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Get<TextBlock>("StageIntroTitle").Text = "EXTRA STAGE";
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";

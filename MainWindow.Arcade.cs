@@ -9,7 +9,7 @@ public partial class MainWindow
     private const int OptionPlayers = 9, OptionInput = 10, OptionSwap = 11, OptionPair = 12,
         OptionCalibrate = 13, OptionOffset = 14, OptionSpeed = 15, OptionSet = 16,
         OptionP1Initials = 17, OptionP2Initials = 18, OptionShowAttract = 19, OptionAttractEnabled = 20,
-        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 24;
+        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 25;
     private readonly TimingSettings timing = TimingSettings.Load();
     private readonly CalibrationPanel calibration = new();
     private RawKeyboardPads? rawKeyboardPads;
@@ -575,6 +575,7 @@ public partial class MainWindow
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
         attractDemo.StreakEffects = streakEffects;
+        attractDemo.MusicLeds = timing.MusicLeds;
         attractDemo.Start(librarySongs);
     }
 

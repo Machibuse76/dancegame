@@ -706,4 +706,58 @@ Test("reverse moves receptors and hold tails without changing lane x or note tim
 });
 Test("chart radar profiles jumps, holds, speed and stamina without double-counting chords", ChartRadarTests.Run);
 
+Test("music detector separates a bass tone from a treble tone and ignores phase cancellation", () =>
+{
+    const int rate = 16000;
+    static AudioLevel Tone(int rate, int frequency, bool inverted)
+    {
+        var meter = new AudioMeter(rate, 2);
+        Span<byte> pcm = stackalloc byte[4];
+        AudioLevel last = default;
+        for (int i = 0; i < rate; i++)
+        {
+            short left = (short)(Math.Sin(Math.Tau * frequency * i / rate) * 10000);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(pcm, left);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(pcm[2..], inverted ? (short)-left : left);
+            if (meter.ReadPcmFrame(pcm, false) is { } read) last = read;
+        }
+        return last;
+    }
+    var bass = Tone(rate, 70, false);
+    var antiPhase = Tone(rate, 70, true);
+    var treble = Tone(rate, 1500, false);
+    Check(bass.Bass > .7 && treble.Bass < .14);
+    Check(bass.Music > .7 && treble.Music > .7);
+    Near(bass.Bass, antiPhase.Bass);
+    Near(bass.Music, antiPhase.Music);
+    Check(Tone(rate, 0, false) == default);
+});
+Test("meter reads decoded float PCM and ignores invalid samples", () =>
+{
+    var meter = new AudioMeter(16000, 1);
+    Span<byte> bytes = stackalloc byte[4];
+    for (int sample = 0; sample < 630; sample++)
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(bytes, sample == 0 ? float.NaN : .3f);
+        Check(meter.ReadPcmFrame(bytes, true) is null);
+    }
+    var part = meter.Flush();
+    Check(part is { Music: > 0, Bass: > 0 } && meter.Flush() is null);
+});
+Test("music level sampling follows track time; smoothing attacks quickly and decays gently", () =>
+{
+    var track = new AudioLevelTrack(1);
+    Check(track.At(0) == default && track.At(-.1) == default);
+    Check(track.Add(new(0, .1)) && track.Add(new(.8, .5)));
+    Near(track.At(.02).Bass, .4);
+    Near(track.At(.02).Music, .3);
+    Check(track.At(.08) == default);
+    var motion = new LedResponse();
+    var rise = motion.Update(new(1, 1), 1);
+    var decay = motion.Update(default, 1.04);
+    Check(rise.Bass > .6 && decay.Bass is > .4 and < .65 && decay.Music > decay.Bass);
+    motion.Reset();
+    Check(motion.Update(default, 1.05) == default);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

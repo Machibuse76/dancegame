@@ -137,4 +137,39 @@ Test("groove failure is bounded, and song end accounts for pending steps", () =>
     round.FinishSong();
     Check(round.Counts[(int)Judge.Miss] == 15 && round.Score == 0);
 });
-Console.WriteLine($"{passed} timing and scoring tests passed.");
+Test("single-panel taps browse while holds select or go back without moving twice", () =>
+{
+    var menu = new Floor.MenuPress();
+    Check(menu.Update(Floor.Up, 1) == FloorAction.None && menu.Update(0, 1.1) == FloorAction.Up);
+    Check(menu.Update(Floor.Down, 2) == FloorAction.None && menu.Update(0, 2.2) == FloorAction.Down);
+    Check(menu.Update(Floor.Left, 3) == FloorAction.None && menu.Update(0, 3.15) == FloorAction.Left);
+    Check(menu.Update(Floor.Right, 4) == FloorAction.None && menu.Update(0, 4.25) == FloorAction.Right);
+    Check(menu.Update(Floor.Right, 5) == FloorAction.None && menu.Update(Floor.Right, 5.8) == FloorAction.Select);
+    Check(menu.Update(Floor.Right, 6) == FloorAction.None && menu.Update(0, 6.1) == FloorAction.None);
+    Check(menu.Update(Floor.Left, 7) == FloorAction.None && menu.Update(0, 7.8) == FloorAction.Back);
+});
+Test("held panels don't carry over from gameplay or start an unintended menu action", () =>
+{
+    var menu = new Floor.MenuPress();
+    menu.Reset(Floor.Right);
+    Check(menu.Update(Floor.Right, 2) == FloorAction.None && menu.Update(0, 3) == FloorAction.None);
+    Check(menu.Update(Floor.Up | Floor.Left, 4) == FloorAction.None);
+    Check(menu.Update(Floor.Left, 5) == FloorAction.None && menu.Update(0, 6) == FloorAction.None);
+    Check(menu.Update(Floor.Right, 7) == FloorAction.None && menu.Update(0, 7.15) == FloorAction.Right);
+});
+Test("USB hat diagonals decode as jumps and centered reports remain neutral", () =>
+{
+    Check(Floor.Pov(0) == Floor.Up && Floor.Pov(4500) == (Floor.Up | Floor.Right));
+    Check(Floor.Pov(22500) == (Floor.Down | Floor.Left) && Floor.Pov(31500) == (Floor.Up | Floor.Left));
+    Check(Floor.Pov(65535) == 0 && Floor.Pov(uint.MaxValue) == 0);
+});
+Test("generic USB button maps preserve opposite-panel jumps and axis defaults", () =>
+{
+    int[] buttons = [8, 2, 5, 32];
+    Check(Floor.Map(buttons, [8, 32]) == (Floor.Left | Floor.Right));
+    Check(Floor.Map(buttons, [2, 5]) == (Floor.Down | Floor.Up));
+    Check(Floor.Axis(65535, 0, 65535) == 1 && Floor.Axis(0, 0, 65535) == -1 && Floor.Axis(33000, 0, 65535) == 0);
+    Check(Floor.DefaultMask([Floor.AxisBase, Floor.AxisBase + 3]) == (Floor.Left | Floor.Down));
+    Check(Floor.DefaultMask([Floor.PovBase + 2, Floor.AxisBase, Floor.AxisBase + 3]) == Floor.Up);
+});
+Console.WriteLine($"{passed} timing, scoring and pad-control tests passed.");

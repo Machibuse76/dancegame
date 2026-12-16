@@ -15,17 +15,15 @@ namespace PacDancegameDemo;
 
 public partial class MainWindow : Window
 {
-    private const string MenuControls = "↑ ↓  TRACK     ← →  CHART     ENTER / START  PLAY     F11  WINDOW     Q  EXIT";
-    private const string StageControls = "← ↓ ↑ →  STEP     HOLD UNTIL THE TAIL     ESC / BACK  TRACK SELECT";
-    private const string ResultsControls = "ENTER / START  TRACK SELECT     ESC / BACK  TRACK SELECT";
+    private const string MenuControls = "↑ ↓ TRACK   ·   ← → CHART   ·   HOLD → PLAY   ·   HOLD ← OPTIONS   ·   ENTER / START ALSO PLAYS";
+    private const string StageControls = "← ↓ ↑ → STEP   ·   HOLD UNTIL THE TAIL   ·   HOLD ← BETWEEN NOTES / ESC / BACK TO EXIT STAGE";
+    private const string ResultsControls = "HOLD ← OR → TRACK SELECT   ·   ENTER / START OR ESC / BACK ALSO WORKS";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
     private static readonly Color[] LaneColors = [
         Color.FromRgb(80, 230, 255), Color.FromRgb(119, 159, 255),
         Color.FromRgb(190, 119, 255), Color.FromRgb(255, 88, 187)];
     private static readonly double[] Angles = [-90, 180, 0, 90];
     private static readonly Geometry Arrow = Geometry.Parse("M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z");
-    // XInput also maps X/A/Y/B to left/down/up/right for simultaneous opposite steps.
-    private static readonly ushort[] FaceAndDpad = [0x4004, 0x1002, 0x8001, 0x2008];
 
     private readonly MediaPlayer player = new();
     private readonly MediaPlayer preview = new();
@@ -40,7 +38,22 @@ public partial class MainWindow : Window
     private bool practice, inStage, started, initializing, fullScreen = true;
     private double duration, feedbackUntil, approach, lastBackdrop = -1;
     private int nextVisible;
-    private ushort previousPad;
+    private readonly Pad pads = new();
+    private readonly Stopwatch interfaceClock = Stopwatch.StartNew();
+    private readonly Floor.MenuPress floorMenu = new();
+    private Dictionary<string, int[]> bindings = new();
+    private int controllerMask;
+    private bool previousStart, previousBack, stageInputLock, exitCandidate, confirmingExit;
+    private double exitSince, calibrationDeadline;
+    private int videoLevel = 1;
+    private bool videoFailed;
+    private bool calibrating, awaitNeutral, calibrateMayCancel;
+    private int? calibrateSlot;
+    private string? calibrateKey;
+    private readonly List<int> calibrationCodes = new();
+    private static readonly string[] DirectionNames = ["LEFT", "DOWN", "UP", "RIGHT"];
+    private int UiMask => controllerMask | KeyboardMask();
+
     private PlaylistSettings settings = new();
 
     private sealed class PlaylistSettings
@@ -54,6 +67,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Footer.Text = MenuControls;
+        LoadBindings();
+        ApplyVideoLevel();
+        PadOptionList.MouseDoubleClick += (_, _) => ChooseOption();
         for (int i = 0; i < 4; i++)
         {
             targets[i] = NewArrow(i, receptor: true);
@@ -65,6 +81,7 @@ public partial class MainWindow : Window
         player.MediaOpened += (_, _) => PrepareRound();
         player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
         player.MediaEnded += (_, _) => FinishRound();
+        BackdropVideo.MediaFailed += (_, _) => { videoFailed = true; BackdropVideo.Visibility = Visibility.Collapsed; };
         BackdropVideo.MediaEnded += (_, _) =>
         {
             if (!inStage) return;
@@ -72,7 +89,17 @@ public partial class MainWindow : Window
             BackdropVideo.Play();
         };
         Loaded += (_, _) => { LoadTracks(); CompositionTarget.Rendering += Render; Activate(); Focus(); };
-        Deactivated += (_, _) => ClearInputs();
+        Deactivated += (_, _) =>
+        {
+            if (inStage && started && round is not null)
+                for (int i = 0; i < 4; i++) round.Release(i, Clock());
+            ClearInputs();
+            controllerMask = 0;
+            Array.Clear(padLane);
+            floorMenu.Reset(UiMask);
+            stageInputLock = true;
+            exitCandidate = false;
+        };
         Closed += (_, _) =>
         {
             CompositionTarget.Rendering -= Render;
@@ -209,6 +236,9 @@ public partial class MainWindow : Window
         if (inStage || Results.IsVisible || selectedSong is null || DifficultyList.SelectedItem is not Chart) return;
         preview.Close();
         round = null;
+        stageInputLock = UiMask != 0;
+        confirmingExit = exitCandidate = false;
+        videoFailed = false;
         started = false;
         preRoll.Reset();
         inStage = true;
@@ -244,12 +274,13 @@ public partial class MainWindow : Window
         round = new Round(playable);
         round.Judged += ShowJudgement;
         preRoll.Restart();
+        if (confirmingExit) preRoll.Stop();
     }
 
     private void Render(object? sender, EventArgs e)
     {
         PollPad();
-        if (!inStage || round is null) return;
+        if (!inStage || round is null || confirmingExit) return;
         if (!started && preRoll.Elapsed.TotalSeconds >= 3)
         {
             Countdown.Text = "";
@@ -263,6 +294,12 @@ public partial class MainWindow : Window
             }
         }
 
+        if (exitCandidate && interfaceClock.Elapsed.TotalSeconds - exitSince >= 2.2 &&
+            IsActive && (UiMask & Floor.Left) != 0)
+        {
+            OpenExitConfirm();
+            return;
+        }
         double now = Clock();
         if (!started) Countdown.Text = Math.Max(1, Math.Ceiling(-now)).ToString("0");
         else
@@ -337,8 +374,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private static double SizeFor(double width) => Math.Clamp(width / 4 - 15, 25, 76);
-    private static double LineY(double height) => Math.Clamp(height * .13, 45, 81);
+    private static double SizeFor(double width) => Math.Clamp(width / 4 - 18, 25, 100);
+    private static double LineY(double height) => Math.Clamp(height * .14, 54, 96);
     private static double LaneCenter(int lane, double width) => (lane + .5) * width / 4;
 
     private static System.Windows.Shapes.Path NewArrow(int lane, bool receptor)
@@ -347,10 +384,10 @@ public partial class MainWindow : Window
         return new()
         {
             Data = Arrow, Stretch = Stretch.Fill,
-            Stroke = new SolidColorBrush(receptor ? color : Colors.White), StrokeThickness = receptor ? 2.5 : 2,
+            Stroke = new SolidColorBrush(receptor ? color : Color.FromRgb(15, 16, 39)), StrokeThickness = receptor ? 3 : 2.8,
             Fill = receptor ? new SolidColorBrush(Color.FromArgb(210, 10, 18, 39))
                 : new LinearGradientBrush(Colors.White, color, 72),
-            Effect = receptor ? null : new DropShadowEffect { Color = color, BlurRadius = 10, ShadowDepth = 0, Opacity = .65 }
+            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 9, ShadowDepth = 1, Opacity = .9 }
         };
     }
 
@@ -375,12 +412,24 @@ public partial class MainWindow : Window
     {
         targets[lane].Fill = pressed ? new SolidColorBrush(Color.FromArgb(135, LaneColors[lane].R, LaneColors[lane].G, LaneColors[lane].B))
             : new SolidColorBrush(Color.FromArgb(210, 10, 18, 39));
-        if (!started || !inStage || round is null) return;
+        if (lane == 0 && !pressed || lane != 0 && pressed) exitCandidate = false;
+        if (!inStage || confirmingExit || stageInputLock) return;
         if (pressed)
         {
-            if (round.Press(lane, Clock()) && Feedback.Text.Length == 0 && !round.Failed) Feedback.Text = "HOLD";
+            bool matched = started && round is not null && round.Press(lane, Clock());
+            if (lane == 0 && !matched && UiMask == Floor.Left)
+            {
+                exitCandidate = true;
+                exitSince = interfaceClock.Elapsed.TotalSeconds;
+            }
+            if (matched && Feedback.Text.Length == 0 && round?.Failed == false)
+            {
+                Feedback.Text = "HOLD";
+                Feedback.Foreground = Brushes.Aqua;
+                feedbackUntil = Clock() + .55;
+            }
         }
-        else round.Release(lane, Clock());
+        else if (started) round?.Release(lane, Clock());
     }
 
     private static int KeyLane(Key key) => key switch
@@ -391,7 +440,19 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F11) { ToggleWindow(); e.Handled = true; return; }
         if (e.Key == Key.Q) { Close(); e.Handled = true; return; }
-        if (e.Key == Key.Escape) { if (!Menu.IsVisible) ToMenu(); e.Handled = true; return; }
+        if (e.Key == Key.Escape)
+        {
+            if (!e.IsRepeat)
+            {
+                if (calibrating) EndCalibration(false);
+                else if (confirmingExit) ResumeStage();
+                else if (PadOptions.IsVisible) CloseOptions();
+                else if (!Menu.IsVisible) ToMenu();
+                else OpenOptions();
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key is Key.Enter or Key.Space or Key.D1 or Key.NumPad1)
         {
             if (!e.IsRepeat) ActivateSelection();
@@ -401,12 +462,11 @@ public partial class MainWindow : Window
         int lane = KeyLane(e.Key);
         if (lane >= 0)
         {
-            if (!inStage && Menu.IsVisible) Navigate(lane);
-            else if (inStage && !e.IsRepeat && keys.Add(e.Key)) SetKeyboardLane(lane, true);
+            if (!e.IsRepeat && keys.Add(e.Key)) SetKeyboardLane(lane, true);
             e.Handled = true;
             return;
         }
-        if (Menu.IsVisible && practice && selectedSong?.IsDemo == false)
+        if (Menu.IsVisible && !PadOptions.IsVisible && practice && selectedSong?.IsDemo == false)
         {
             switch (e.Key)
             {
@@ -433,7 +493,7 @@ public partial class MainWindow : Window
     {
         bool before = keyLane[lane] || padLane[lane];
         keyLane[lane] = value;
-        if (before != (value || padLane[lane])) LaneChanged(lane, value || padLane[lane]);
+        if (inStage && before != (value || padLane[lane])) LaneChanged(lane, value || padLane[lane]);
     }
 
     private void ClearInputs()
@@ -442,28 +502,298 @@ public partial class MainWindow : Window
         for (int lane = 0; lane < 4; lane++) SetKeyboardLane(lane, false);
     }
 
+    private int KeyboardMask()
+    {
+        int mask = 0;
+        for (int i = 0; i < 4; i++) if (keyLane[i]) mask |= 1 << i;
+        return mask;
+    }
+
     private void PollPad()
     {
-        ushort current = Pad.Buttons();
-        int rising = current & ~previousPad;
-        previousPad = current;
-        bool wasStage = inStage;
-        for (int i = 0; i < 4; i++)
+        var x = pads.Xbox();
+        var devices = pads.Generic();
+        int mapped = devices.Where(d => bindings.ContainsKey(d.Key))
+            .Select(d => Floor.Map(bindings[d.Key], d.Down)).FirstOrDefault(m => m != 0);
+        int automatic = devices.Where(d => !bindings.ContainsKey(d.Key))
+            .Select(d => Floor.DefaultMask(d.Down)).FirstOrDefault(m => m != 0);
+        int mask = !IsActive ? 0 : mapped != 0 ? mapped : x.Directions != 0 ? x.Directions : automatic;
+        controllerMask = mask;
+        bool startEdge = x.Start && !previousStart, backEdge = x.Back && !previousBack;
+        previousStart = x.Start;
+        previousBack = x.Back;
+
+        if (!IsActive)
         {
-            bool pressed = (current & FaceAndDpad[i]) != 0;
-            if (pressed == padLane[i]) continue;
-            padLane[i] = pressed;
-            if (wasStage && !keyLane[i]) LaneChanged(i, pressed);
-            else if (pressed && Menu.IsVisible && (rising & 0x000F & FaceAndDpad[i]) != 0) Navigate(i);
+            for (int i = 0; i < 4; i++) padLane[i] = false;
+            floorMenu.Reset(UiMask);
+            return;
         }
-        if ((rising & 0x0020) != 0 && !Menu.IsVisible) ToMenu();
-        else if ((rising & 0x0010) != 0) ActivateSelection();
+
+        if (calibrating)
+        {
+            CapturePad(devices, backEdge || (calibrateMayCancel && startEdge));
+            return;
+        }
+
+        if (Menu.IsVisible && !PadOptions.IsVisible && UiMask == 0 && !x.Start && !x.Back)
+        {
+            var unknown = devices.FirstOrDefault(d => !bindings.ContainsKey(d.Key) && d.Down.Any(code => code <= 32));
+            if (unknown is not null)
+            {
+                OpenCalibration(unknown.Slot, automaticStart: true);
+                return;
+            }
+        }
+
+        if (inStage)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                bool pressed = (mask & (1 << i)) != 0;
+                if (pressed == padLane[i]) continue;
+                padLane[i] = pressed;
+                if (!keyLane[i]) LaneChanged(i, pressed);
+            }
+            if (stageInputLock && UiMask == 0) stageInputLock = false;
+            if (!confirmingExit)
+            {
+                if (backEdge) OpenExitConfirm();
+                return;
+            }
+        }
+        else
+        {
+            for (int i = 0; i < 4; i++) padLane[i] = (mask & (1 << i)) != 0;
+        }
+
+        if (startEdge) { ActivateSelection(); return; }
+        if (backEdge) { BackSelection(); return; }
+        FloorAction action = floorMenu.Update(UiMask, interfaceClock.Elapsed.TotalSeconds);
+        if (action == FloorAction.Select) ActivateSelection();
+        else if (action == FloorAction.Back) BackSelection();
+        else if (action != FloorAction.None)
+        {
+            int lane = (int)action - (int)FloorAction.Left;
+            if (confirmingExit)
+            {
+                if (action == FloorAction.Left) ResumeStage();
+                else if (action == FloorAction.Right) ToMenu();
+            }
+            else if (PadOptions.IsVisible) NavigateOptions(lane);
+            else if (Menu.IsVisible) Navigate(lane);
+        }
     }
 
     private void ActivateSelection()
     {
-        if (Results.IsVisible) ToMenu();
+        if (calibrating) return;
+        if (confirmingExit) ToMenu();
+        else if (PadOptions.IsVisible) ChooseOption();
+        else if (Results.IsVisible) ToMenu();
         else if (Menu.IsVisible) BeginRound();
+    }
+
+    private void BackSelection()
+    {
+        if (confirmingExit) ResumeStage();
+        else if (PadOptions.IsVisible) CloseOptions();
+        else if (Results.IsVisible) ToMenu();
+        else if (Menu.IsVisible) OpenOptions();
+    }
+
+    private void OpenExitConfirm()
+    {
+        if (confirmingExit) return;
+        confirmingExit = true;
+        exitCandidate = false;
+        if (started)
+        {
+            player.Pause();
+            if (BackdropVideo.IsVisible) BackdropVideo.Pause();
+            for (int i = 0; i < 4; i++)
+                if ((UiMask & (1 << i)) != 0) round?.Release(i, Clock());
+        }
+        else preRoll.Stop();
+        Countdown.Text = "LEAVE STAGE?";
+        Footer.Text = "← RESUME    ·    → TRACK SELECT";
+        floorMenu.Reset(UiMask);
+    }
+
+    private void ResumeStage()
+    {
+        confirmingExit = false;
+        floorMenu.Reset(UiMask);
+        stageInputLock = UiMask != 0;
+        Footer.Text = StageControls;
+        Countdown.Text = "";
+        if (started)
+        {
+            player.Play();
+            if (BackdropVideo.IsVisible) BackdropVideo.Play();
+        }
+        else if (round is not null) preRoll.Start();
+    }
+
+    private void OpenOptions()
+    {
+        PadOptions.Visibility = Visibility.Visible;
+        PadOptionsTitle.Text = "CABINET OPTIONS";
+        PadHelp.Text = "↑ ↓ select   ·   ← → adjust   ·   hold → choose   ·   hold ← back";
+        PadOptionList.Visibility = Visibility.Visible;
+        UpdateOptions(0);
+        floorMenu.Reset(UiMask);
+    }
+
+    private void CloseOptions()
+    {
+        PadOptions.Visibility = Visibility.Collapsed;
+        floorMenu.Reset(UiMask);
+    }
+
+    private void UpdateOptions(int row)
+    {
+        bool tuning = practice && selectedSong?.IsDemo == false;
+        PadOptionList.ItemsSource = new[]
+        {
+            "Return to track select",
+            "Map USB pad panels",
+            $"Background visibility   •   {new[] { "LOW", "BRIGHT", "MAX" }[videoLevel]}",
+            tuning ? $"Practice BPM   •   {settings.Bpm:0.##}" : "Practice BPM   •   select an uncharted song",
+            tuning ? $"First beat   •   {settings.FirstBeatSeconds:0.000} s" : "First beat   •   select an uncharted song",
+            fullScreen ? "Switch to windowed" : "Switch to fullscreen",
+            "Exit game"
+        };
+        PadOptionList.SelectedIndex = row;
+    }
+
+    private void NavigateOptions(int lane)
+    {
+        int row = Math.Max(0, PadOptionList.SelectedIndex);
+        if (lane is 1 or 2)
+        {
+            PadOptionList.SelectedIndex = Math.Clamp(row + (lane == 1 ? 1 : -1), 0, PadOptionList.Items.Count - 1);
+            PadOptionList.ScrollIntoView(PadOptionList.SelectedItem);
+            return;
+        }
+        int delta = lane == 3 ? 1 : -1;
+        if (row == 2)
+        {
+            videoLevel = Math.Clamp(videoLevel + delta, 0, 2);
+            ApplyVideoLevel();
+        }
+        if (practice && selectedSong?.IsDemo == false)
+        {
+            if (row == 3) settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300);
+            if (row == 4) settings.FirstBeatSeconds = Math.Clamp(settings.FirstBeatSeconds + delta * .025, -60, 60);
+            RefreshTrackDetails();
+        }
+        UpdateOptions(row);
+    }
+
+    private void ChooseOption()
+    {
+        if (calibrating) return;
+        switch (PadOptionList.SelectedIndex)
+        {
+            case 0: CloseOptions(); break;
+            case 1: OpenCalibration(null, automaticStart: false); break;
+            case 2: videoLevel = (videoLevel + 1) % 3; ApplyVideoLevel(); UpdateOptions(2); break;
+            case 5: ToggleWindow(); UpdateOptions(5); break;
+            case 6: Close(); break;
+        }
+    }
+
+    private void ApplyVideoLevel()
+    {
+        BackdropVideo.Opacity = new[] { .42, .84, 1.0 }[videoLevel];
+        Backdrop.Opacity = new[] { .38, .73, .92 }[videoLevel];
+        FieldContrast.Background = new SolidColorBrush(Color.FromArgb(new byte[] { 166, 69, 32 }[videoLevel], 7, 9, 24));
+    }
+
+    private static string PadProfilePath => IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "PacDancegameDemo", "pad-bindings.json");
+
+    private void LoadBindings()
+    {
+        try
+        {
+            if (File.Exists(PadProfilePath))
+                bindings = (JsonSerializer.Deserialize<Dictionary<string, int[]>>(File.ReadAllText(PadProfilePath)) ?? new())
+                    .Where(p => p.Value is { Length: 4 } && p.Value.Distinct().Count() == 4).ToDictionary();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+    }
+
+    private void OpenCalibration(int? slot, bool automaticStart)
+    {
+        calibrating = true;
+        calibrateMayCancel = !automaticStart;
+        PadOptions.Visibility = Visibility.Visible;
+        PadOptionList.Visibility = Visibility.Collapsed;
+        PadOptionsTitle.Text = "MAP USB DANCE PAD";
+        calibrateSlot = slot;
+        calibrateKey = null;
+        awaitNeutral = true;
+        calibrationCodes.Clear();
+        calibrationDeadline = interfaceClock.Elapsed.TotalSeconds + 15;
+        PadHelp.Text = "Step off the pad to begin. You’ll map LEFT, DOWN, UP, and RIGHT in order.";
+        Footer.Text = "STEP ON ONE PANEL AT A TIME   ·   BACK / ESC CANCEL";
+        floorMenu.Reset(UiMask);
+    }
+
+    private void CapturePad(List<PadRead> devices, bool cancel)
+    {
+        if (cancel || interfaceClock.Elapsed.TotalSeconds > calibrationDeadline) { EndCalibration(false); return; }
+        var d = calibrateSlot is int slot ? devices.FirstOrDefault(p => p.Slot == slot)
+            : devices.FirstOrDefault(p => p.Down.Length > 0);
+        if (awaitNeutral)
+        {
+            if (d?.Down.Length > 0) return;
+            awaitNeutral = false;
+            calibrationDeadline = interfaceClock.Elapsed.TotalSeconds + 15;
+            if (calibrationCodes.Count == 4)
+            {
+                EndCalibration(true);
+                return;
+            }
+            PadHelp.Text = $"Step on {DirectionNames[calibrationCodes.Count]}  ({calibrationCodes.Count + 1} / 4), then step off.";
+            return;
+        }
+        if (d is null || d.Down.Length == 0) return;
+        calibrateSlot = d.Slot;
+        calibrateKey = d.Key;
+        calibrationDeadline = interfaceClock.Elapsed.TotalSeconds + 15;
+        int code = d.Down[0]; // independent buttons before POV/axis when both are exposed
+        if (calibrationCodes.Contains(code))
+            PadHelp.Text = $"That signal is already mapped. Step off and press {DirectionNames[calibrationCodes.Count]} again.";
+        else
+        {
+            calibrationCodes.Add(code);
+            PadHelp.Text = "Mapped. Step off the pad.";
+        }
+        awaitNeutral = true;
+    }
+
+    private void EndCalibration(bool save)
+    {
+        calibrating = false;
+        if (save && calibrateKey is not null)
+        {
+            bindings[calibrateKey] = calibrationCodes.ToArray();
+            try
+            {
+                Directory.CreateDirectory(IOPath.GetDirectoryName(PadProfilePath)!);
+                File.WriteAllText(PadProfilePath, JsonSerializer.Serialize(bindings));
+                MenuHint.Text = "USB dance pad mapped and saved.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MenuHint.Text = "Pad mapped for this session. Settings could not be saved.";
+            }
+        }
+        CloseOptions();
+        Footer.Text = MenuControls;
     }
 
     private void Navigate(int lane)
@@ -479,7 +809,7 @@ public partial class MainWindow : Window
 
     private void CycleBackdrop(double now)
     {
-        if (selectedSong is not { } song || song.VideoPath is not null || song.BackgroundImages.Count == 0) return;
+        if (selectedSong is not { } song || (song.VideoPath is not null && !videoFailed) || song.BackgroundImages.Count == 0) return;
         int index = (int)(now / 6) % song.BackgroundImages.Count;
         if (index == lastBackdrop) return;
         lastBackdrop = index;
@@ -527,7 +857,8 @@ public partial class MainWindow : Window
 
     private void StopStage()
     {
-        inStage = started = false;
+        inStage = started = confirmingExit = exitCandidate = false;
+        floorMenu.Reset(UiMask);
         ClearInputs();
         preRoll.Reset();
         player.Close();
@@ -542,6 +873,7 @@ public partial class MainWindow : Window
     private void ToMenu()
     {
         StopStage();
+        CloseOptions();
         Results.Visibility = Visibility.Collapsed;
         Menu.Visibility = Visibility.Visible;
         Footer.Text = MenuControls;

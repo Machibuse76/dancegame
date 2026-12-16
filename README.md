@@ -9,19 +9,26 @@ A Windows WPF, single-player four-panel rhythm game. The arcade skin and timing 
 3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
-| Control | Keyboard | XInput controller 1 |
-|---|---|---|
-| Choose song / chart | ↑ ↓ / ← → | D-pad |
-| Play / leave results | Enter, Space, or 1 | Start |
-| Step | ← ↓ ↑ → or A S W D | D-pad or X A Y B |
-| Return to track select | Esc | Back |
-| Toggle fullscreen / quit | F11 / Q | — |
+## Play with a USB dance pad
 
-Keyboard-emulating dance pads can send the four arrow keys. Opposite-direction jumps require a pad/controller that actually sends both inputs at once. DirectInput-only devices aren't handled natively.
+The four panels can operate the whole game without separate Start/Back buttons:
+
+| Screen | Tap | Hold |
+|---|---|---|
+| Track select | ↑↓ song, ←→ chart | → play, ← cabinet options |
+| Cabinet options | ↑↓ select, ←→ adjust | → choose, ← close |
+| Stage | Four panels hit notes and hold tails | Hold ← for 2.2 seconds **between notes** to open the leave-stage prompt; tap ← to resume or → to return |
+| Results | — | ← or → returns to track select |
+
+Hold ← on track select to find **Map USB pad panels**, **Background visibility**, practice tempo/offset, fullscreen/windowed, and **Exit game**. A generic pad that sends unrecognized buttons opens mapping when you first press one. Step off, then press and release LEFT, DOWN, UP, RIGHT as prompted. Mappings are saved locally. Inactive calibration returns to track select after 15 seconds.
+
+Keyboard-emulating pads can send the arrow keys. XInput pads use D-pad or X/A/Y/B and their optional Start/Back buttons. Generic USB devices are supported when Windows exposes the pad as a game controller through WinMM; POV hats, X/Y axes and independent buttons are read. A single axis/hat cannot report opposing directions at once; for opposite-panel jumps choose the pad's independent-button mode if it has one. Only one chart is played at a time.
+
+Keyboard alternatives: arrow keys or WASD, Enter/Space for Start/Select, Escape for Back, F11 for fullscreen, Q to quit.
 
 ## Existing songs and charts
 
-Keep one folder per track under `Assets/Songs`, next to the executable or in the source checkout. An MP3 or PCM WAV is required. A `title.png`, `title.jpg` or `title.jpeg` is optional; other images cycle during play. An optional MP4 plays muted over the stage.
+Keep one folder per track under `Assets/Songs`, next to the executable or in the source checkout. An MP3 or PCM WAV is required. A `title.png`, `title.jpg` or `title.jpeg` is optional; other images cycle during play. An optional MP4 plays muted in the brighter, wider stage backdrop. Cabinet Options offers three background visibility levels. An unreadable MP4 falls back to the song images.
 
 Add one StepMania `.sm` file alongside that track for authored four-panel `dance-single` charts. If there are multiple audio files, use the same basename for the music and chart. The importer handles measure subdivisions, BPM changes, offsets, stops, taps, jumps and holds. Mines and other non-step symbols are ignored; rolls, SSC and multiplayer charts aren't supported.
 
@@ -35,4 +42,4 @@ You can also adjust Practice BPM with +/− and the first beat with [ / ] before
 
 ## Timing checks
 
-Run `dotnet run --project tests/PacDancegame.TimingTests.csproj` for the timing, chart parser, holds, and scoring checks. For a Windows smoke test: launch the executable, play Neon Circuit, hit a jump and a hold, fail or finish a stage, then return to the menu. Verify controller input and audio timing on the actual cabinet separately.
+Run `dotnet run --project tests/PacDancegame.TimingTests.csproj` for the chart parser, timing, hold, scoring, and USB input routing checks. For a Windows smoke test: launch the executable, play Neon Circuit, hit a jump and a hold, fail or finish a stage, then return to the menu. Verify controller input and audio timing on the actual cabinet separately.

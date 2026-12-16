@@ -102,6 +102,7 @@ public partial class MainWindow
     {
         if (!Menu.IsVisible) return;
         RefreshChartCards();
+        RefreshChartRadar();
         if (duo)
         {
             string controllers = $"{(currentPair.Player1 is null ? "—" : "P1")} / {(currentPair.Player2 is null ? "—" : "P2")}";
@@ -177,7 +178,8 @@ public partial class MainWindow
         return chart with { Steps = playable };
     }
 
-    private double ScrollApproach(int index) => timing.Approach(index switch { 0 => 2.1, 1 => 1.75, _ => 1.55 });
+    private double ScrollApproach(int index, PlayerOptions options) =>
+        options.Approach(index switch { 0 => 2.1, 1 => 1.75, _ => 1.55 }, timing.ScrollMultiplier);
     private double JudgeNow() => timing.JudgeTime(Clock());
 
     private void SetupDuoRound()
@@ -192,10 +194,10 @@ public partial class MainWindow
             return;
         }
         secondRound = new Round(p2.Steps);
-        secondApproach = ScrollApproach(index);
+        secondApproach = ScrollApproach(index, playerOptions[1]);
         chartKey2 = ScoreStore.ChartKey(selectedSong.FilePath, p2);
-        firstDeck.Begin(round, PlayingChart.Text);
-        secondDeck.Begin(secondRound, p2.Label);
+        firstDeck.Begin(round, PlayingChart.Text, soloOptions);
+        secondDeck.Begin(secondRound, p2.Label, playerOptions[1]);
         secondRound.Judged += (judge, hold) =>
         {
             secondDeck.Judged(judge, hold, streakEffects, interfaceClock.Elapsed.TotalSeconds);
@@ -304,8 +306,9 @@ public partial class MainWindow
     private void RouteSecondMenu()
     {
         if (!duo || !IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibrating || calibratingTiming || (inStage && !confirmingExit)) return;
-        FloorAction action = secondMenu.Update(SecondMask, interfaceClock.Elapsed.TotalSeconds);
-        if (action == FloorAction.Select) ActivateSelection();
+        FloorAction action = secondMenu.Update(SecondMask, interfaceClock.Elapsed.TotalSeconds, TrackSelectOpen);
+        if (action == FloorAction.Modifiers) OpenModifiers();
+        else if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
         else if (action != FloorAction.None)
         {
@@ -316,6 +319,7 @@ public partial class MainWindow
                 if (lane == 0) ResumeStage();
                 else if (lane == 3) ToMenu();
             }
+            else if (ModifiersOpen) NavigateModifiers(1, lane);
             else if (PadOptions.IsVisible) NavigateOptions(lane);
             else if (Menu.IsVisible && lane is 0 or 3) MoveChart(2, lane == 0 ? -1 : 1);
             else if (Menu.IsVisible && lane is 1 or 2) Navigate(lane);
@@ -558,7 +562,7 @@ public partial class MainWindow
 
     private void StartAttract()
     {
-        if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
+        if (!Menu.IsVisible || ModifiersOpen || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
         CloseOptions();
         announcer.Stop();
         cabinetSounds.Stop();
@@ -596,7 +600,7 @@ public partial class MainWindow
             attractDemo.Tick();
             return;
         }
-        if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || PadOptions.IsVisible || ScoreOverlay.IsVisible ||
+        if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || ModifiersOpen || PadOptions.IsVisible || ScoreOverlay.IsVisible ||
             calibratingTiming || arcade is not null || awaitAttractNeutral) return;
         if (interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
     }

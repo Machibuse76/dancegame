@@ -109,6 +109,44 @@ internal static class Program
             }
         }
         Console.WriteLine("PASS Windows WPF cabinet result cards fit single and versus layouts.");
+        Get<Grid>("Results").Visibility = Visibility.Collapsed;
+        var modifiers = Get<Grid>("ModifierOverlay");
+        modifiers.Visibility = Visibility.Visible;
+        var cards = Get<Grid>("ModifierCardsHost");
+        var p2 = (FrameworkElement)cards.Children[1];
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var paint = typeof(MainWindow).GetMethod("PaintModifiers", Private)!;
+        var navigate = typeof(MainWindow).GetMethod("NavigateModifiers", Private)!;
+        paint.Invoke(window, new object[] { 0 });
+        paint.Invoke(window, new object[] { 1 });
+        navigate.Invoke(window, new object[] { 1, 1 }); // Direction row.
+        navigate.Invoke(window, new object[] { 1, 3 }); // P2 reverse, keeping P1 untouched.
+        string DirectionFor(int player)
+        {
+            var panel = (StackPanel)((Border)cards.Children[player]).Child;
+            var line = (Grid)((Border)panel.Children[2]).Child;
+            var labels = (StackPanel)line.Children[0];
+            return ((TextBlock)labels.Children[1]).Text;
+        }
+        string p1Before = DirectionFor(0);
+        string p2Changed = DirectionFor(1);
+        navigate.Invoke(window, new object[] { 1, 3 });
+        if (DirectionFor(0) != p1Before || DirectionFor(1) == p2Changed)
+            throw new Exception("Player modifier cards do not update independently.");
+
+        foreach (bool duo in new[] { false, true })
+        {
+            p2.Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
+            Get<ColumnDefinition>("ModifierP2Column").Width = duo ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            Layout(new Size(860, 480));
+            foreach (FrameworkElement card in cards.Children.Cast<FrameworkElement>().Where(x => x.Visibility == Visibility.Visible))
+            {
+                Rect bounds = card.TransformToAncestor(root).TransformBounds(new Rect(card.RenderSize));
+                if (bounds.Width < 180 || bounds.Left < 0 || bounds.Right > 860 || bounds.Top < 98 || bounds.Bottom > 432)
+                    throw new Exception("Player modifiers are clipped at compact cabinet size.");
+            }
+        }
+        Console.WriteLine("PASS Windows WPF player modifier cards fit and change independently.");
         window.Close();
         app.Shutdown();
     }

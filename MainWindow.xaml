@@ -288,7 +288,10 @@
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBlock x:Name="MenuHint" VerticalAlignment="Center" Style="{StaticResource Caption}"
                      TextWrapping="Wrap" Margin="0,0,12,0"/>
-          <Button Grid.Column="1" x:Name="StartButton" Content="START  ▶" FontSize="22" Click="OnStartClick"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <Button Content="PLAYER MODS" FontSize="15" Margin="0,0,8,0" Click="OnOpenModifiers"/>
+            <Button x:Name="StartButton" Content="START  ▶" FontSize="22" Click="OnStartClick"/>
+          </StackPanel>
         </Grid>
       </Grid>
     </Grid>
@@ -325,6 +328,7 @@
         </StackPanel>
         <Border x:Name="FieldContrast" Background="#48070918" BorderBrush="{StaticResource Stripe}" BorderThickness="3,1,3,1" CornerRadius="6">
           <Grid x:Name="Field" ClipToBounds="True">
+            <Rectangle x:Name="SoloVideoShade" IsHitTestVisible="False"/>
             <UniformGrid Columns="4">
               <Border Background="#161AF6FF" BorderBrush="#355184" BorderThickness="0,0,1,0"/>
               <Border Background="#121B7FFF" BorderBrush="#355184" BorderThickness="0,0,1,0"/>
@@ -483,6 +487,27 @@
     </Grid>
     <Grid Grid.Row="1" x:Name="Attract" Visibility="Collapsed" Background="{StaticResource Cabinet}" MouseDown="OnWakeAttract">
       <Rectangle Fill="{StaticResource CabinetGrid}" IsHitTestVisible="False"/>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="ModifierOverlay" Visibility="Collapsed" Background="#F2080D21">
+      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
+        <Border Width="712" Background="{StaticResource Steel}" BorderBrush="#FFE291" BorderThickness="4" CornerRadius="23" Padding="16">
+          <StackPanel>
+            <TextBlock Text="PLAYER MODIFIERS" FontSize="33" Foreground="#FFF0BD" FontFamily="{StaticResource ComicFont}"
+                       TextAlignment="Center" FontStyle="Italic" FontWeight="Black"/>
+            <TextBlock Text="MAKE THE CHART YOURS  /  TIMING AND SCORES STAY THE SAME" Foreground="#E5DAFF"
+                       FontSize="14" FontWeight="Bold" TextAlignment="Center" Margin="0,3,0,8"/>
+            <Grid x:Name="ModifierCardsHost">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="ModifierP2Column"/></Grid.ColumnDefinitions>
+            </Grid>
+            <TextBlock Text="YOUR PAD: ↑ ↓ SELECT  ·  ← → CHANGE" Foreground="#BDEAFF" TextAlignment="Center"
+                       FontWeight="Bold" FontSize="15" Margin="0,8,0,6"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button Content="BACK  /  HOLD ←" Margin="0,0,8,0" Click="OnBackModifiers"/>
+              <Button Content="PLAY  /  HOLD →" Click="OnPlayModifiers"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Viewbox>
     </Grid>
     <Grid Grid.Row="1" x:Name="TimingOverlay" Visibility="Collapsed" Background="#F2090F25"/>
     <Grid Grid.Row="1" x:Name="PadOptions" Visibility="Collapsed" Background="#EB090D21">

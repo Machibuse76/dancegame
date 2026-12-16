@@ -667,4 +667,43 @@ Test("cabinet sound cues are distinct bounded PCM clips", () =>
     }
 });
 
+Test("hold up opens player modifiers only on the song wheel and does not browse on release", () =>
+{
+    var menu = new Floor.MenuPress();
+    Check(menu.Update(Floor.Up, 0, true) == FloorAction.None);
+    Check(menu.Update(0, .22, true) == FloorAction.Up);
+    Check(menu.Update(Floor.Up, 1, true) == FloorAction.None);
+    Check(menu.Update(Floor.Up, 1.75, true) == FloorAction.Modifiers);
+    Check(menu.Update(0, 2, false) == FloorAction.None);
+    Check(menu.Update(Floor.Up, 3, false) == FloorAction.None);
+    Check(menu.Update(Floor.Up, 4, false) == FloorAction.None);
+    Check(menu.Update(0, 5, false) == FloorAction.Up);
+});
+Test("per-player modifiers keep independent speed, reverse and contrast settings", () =>
+{
+    var first = new PlayerOptions(2, true, 3);
+    var second = new PlayerOptions();
+    Near(first.Approach(2, 1.25), 1);
+    Near(second.Approach(2, 1.25), 1.6);
+    Check(first.Reverse && !second.Reverse && first.BackgroundAlpha == byte.MaxValue && second.BackgroundAlpha == 0);
+    Check(second.Adjust(0, -1).Speed == 3 && second.Adjust(1, 1).Reverse && second.Adjust(2, -1).Background == 3);
+    var restored = System.Text.Json.JsonSerializer.Deserialize<PlayerOptions>(System.Text.Json.JsonSerializer.Serialize(first));
+    Check(restored == first);
+    Check(new PlayerOptions(-1, true, 90).Normalize() == new PlayerOptions(null, true, 3));
+});
+Test("reverse moves receptors and hold tails without changing lane x or note timing", () =>
+{
+    var up = new LaneLayout(580, 500);
+    var down = up with { Reverse = true };
+    for (int lane = 0; lane < 4; lane++) Near(up.Center(lane), down.Center(lane));
+    Near(up.Target + down.Target, up.Height);
+    Near(up.TargetBeam + down.TargetBeam, up.Height);
+    foreach (double dt in new[] { -.4, 0, .8, 2.1 })
+        Near(up.NoteCenter(dt, 2.1) + down.NoteCenter(dt, 2.1), up.Height);
+    double head = down.StandardTarget, tail = down.StandardNote(.7, 2.1);
+    var ribbon = HoldTrailSlice.Clip(head, tail, down.Height)!.Value;
+    Check(ribbon.ShowCap && down.Present(ribbon.Bottom) < down.Present(ribbon.Top));
+});
+Test("chart radar profiles jumps, holds, speed and stamina without double-counting chords", ChartRadarTests.Run);
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -40,6 +40,8 @@ internal sealed class DuoDeck
     private readonly Streak streak = new();
     private readonly MilestoneBurst streakBurst = new();
     private readonly Brush accent;
+    private readonly Rectangle backgroundShade = new() { IsHitTestVisible = false };
+    private PlayerOptions modifiers = new();
     private LaneLayout layout;
     private Round? round;
     private int nextVisible;
@@ -75,6 +77,7 @@ internal sealed class DuoDeck
         View.Children.Add(new Border { Background = Dark, BorderBrush = accent, BorderThickness = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
         View.Children.Add(field);
         field.Background = Paint(152, 8, 13, 34);
+        field.Children.Add(backgroundShade);
         for (int i = 0; i < 4; i++)
         {
             lanes[i] = new Rectangle { Fill = Paint((byte)(i % 2 == 0 ? 31 : 12), 101, 123, 199), Stroke = Paint(110, 88, 104, 165), StrokeThickness = .5 };
@@ -101,10 +104,12 @@ internal sealed class DuoDeck
         View.Children.Add(frame);
     }
 
-    public void Begin(Round round, string chartLabel)
+    public void Begin(Round round, string chartLabel, PlayerOptions? options = null)
     {
         Clear();
         this.round = round;
+        modifiers = options ?? new();
+        backgroundShade.Fill = Paint(modifiers.BackgroundAlpha, 5, 8, 19);
         chart.Text = chartLabel;
         WriteScore();
     }
@@ -129,7 +134,9 @@ internal sealed class DuoDeck
         Canvas.SetTop(scorePanel, 7);
         notes.Width = targets.Width = streakBurst.Width = field.Width;
         notes.Height = targets.Height = streakBurst.Height = field.Height;
-        layout = new(field.Width, field.Height);
+        layout = new(field.Width, field.Height, modifiers.Reverse);
+        backgroundShade.Width = field.Width;
+        backgroundShade.Height = field.Height;
         double laneWidth = width / 4;
         for (int i = 0; i < 4; i++)
         {
@@ -142,7 +149,8 @@ internal sealed class DuoDeck
             Canvas.SetTop(receptors[i], layout.Target - layout.ArrowSize / 2);
         }
         rail.Width = targetLine.Width = feedback.Width = combo.Width = cue.Width = width;
-        Canvas.SetTop(targetLine, layout.Target + layout.ArrowSize * .53);
+        Canvas.SetTop(targetLine, layout.TargetBeam);
+        Canvas.SetTop(rail, layout.Reverse ? field.Height - rail.Height : 0);
         feedbackBurst.Width = Math.Min(205, width * .85);
         Canvas.SetLeft(feedbackBurst, (width - feedbackBurst.Width) / 2);
         Canvas.SetTop(feedbackBurst, field.Height * .36 - 3);
@@ -191,13 +199,13 @@ internal sealed class DuoDeck
                 expired.Add(step);
                 continue;
             }
-            double center = step.State == StepState.Holding ? layout.Target : layout.NoteCenter(step.Note.Time - visualTime, approach);
-            visual.Motion.Y = center - layout.ArrowSize / 2;
+            double center = step.State == StepState.Holding ? layout.StandardTarget : layout.StandardNote(step.Note.Time - visualTime, approach);
+            visual.Motion.Y = layout.Present(center) - layout.ArrowSize / 2;
             StreakArrowTrail.Update(notes, ref visual.StreakTrail, visual.Head, visual.Motion,
-                step.Note.Lane, effectTier, wallTime, step.Note.Time);
+                step.Note.Lane, effectTier, wallTime, step.Note.Time, layout.Reverse);
             if (visual.Tail is { } ribbon && step.Note.Tail is { } end)
-                ribbon.Paint(visual.Head, center, layout.NoteCenter(end - visualTime, approach),
-                    step.State == StepState.Holding, visualTime);
+                ribbon.Paint(visual.Head, center, layout.StandardNote(end - visualTime, approach),
+                    step.State == StepState.Holding, visualTime, layout.Reverse);
         }
         foreach (var step in expired) visible.Remove(step);
     }

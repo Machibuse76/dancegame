@@ -1,14 +1,18 @@
 namespace PacDancegameDemo;
 
 // Lane geometry comes from the field viewport, never from a moving note or the HUD.
-internal readonly record struct LaneLayout(double Width, double Height)
+internal readonly record struct LaneLayout(double Width, double Height, bool Reverse = false)
 {
     public bool Ready => Width > 0 && Height > 80;
     public double ArrowSize => Math.Clamp(Width / 4 - 18, 25, 100);
-    public double Target => Math.Clamp(Height * .14, 54, 96);
+    public double StandardTarget => Math.Clamp(Height * .14, 54, 96);
+    public double Target => Present(StandardTarget);
+    public double TargetBeam => Present(StandardTarget + ArrowSize * .52);
+    public double Present(double standardY) => Reverse ? Height - standardY : standardY;
     public double Center(int lane) => (lane + .5) * Width / 4;
-    public double Speed(double approach) => (Height - Target + ArrowSize / 2) / approach;
-    public double NoteCenter(double secondsToHit, double approach) => Target + secondsToHit * Speed(approach);
+    public double Speed(double approach) => (Height - StandardTarget + ArrowSize / 2) / approach;
+    public double StandardNote(double secondsToHit, double approach) => StandardTarget + secondsToHit * Speed(approach);
+    public double NoteCenter(double secondsToHit, double approach) => Present(StandardNote(secondsToHit, approach));
 }
 
 // Compute the board and side readouts from the window's stage viewport only.

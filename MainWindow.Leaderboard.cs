@@ -72,7 +72,7 @@ public partial class MainWindow
     private void OpenSongScores()
     {
         if (RequireGradePrompts()) return;
-        if (selectedSong is null || SelectedChart is null || inStage || Attract.IsVisible ||
+        if (ModifiersOpen || selectedSong is null || SelectedChart is null || inStage || Attract.IsVisible ||
             pairing || calibrating || calibratingTiming || initialsPlayer >= 0 || ScoreOverlay.IsVisible) return;
         if (!Menu.IsVisible && !Results.IsVisible) return;
         CloseOptions();

@@ -17,6 +17,7 @@ internal sealed class HoldTrail : FrameworkElement
     private readonly int lane;
     private bool lit;
     private bool painted;
+    private MatrixTransform? flip;
 
     public HoldTrail(int lane)
     {
@@ -31,7 +32,7 @@ internal sealed class HoldTrail : FrameworkElement
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => index == 0 ? visual : throw new ArgumentOutOfRangeException(nameof(index));
 
-    public void Paint(Path head, double top, double bottom, bool holding, double time)
+    public void Paint(Path head, double top, double bottom, bool holding, double time, bool reverse = false)
     {
         if (lit != holding)
         {
@@ -49,6 +50,15 @@ internal sealed class HoldTrail : FrameworkElement
         painted = true;
         double x = Width / 2, width = Width * .54;
         using var draw = visual.RenderOpen();
+        if (reverse)
+        {
+            if (flip is null || flip.Matrix.OffsetY != Height)
+            {
+                flip = new MatrixTransform(1, 0, 0, -1, 0, Height);
+                flip.Freeze();
+            }
+            draw.PushTransform(flip);
+        }
         draw.DrawRoundedRectangle(holding ? palette.ActiveHalo : palette.IdleHalo, null,
             new Rect(x - width * .76, slice.Top, width * 1.52, slice.Length), width * .35, width * .35);
         draw.DrawRoundedRectangle(holding ? palette.ActiveCore : palette.IdleCore, null,
@@ -73,6 +83,7 @@ internal sealed class HoldTrail : FrameworkElement
             double radius = Math.Max(2, width * .32);
             draw.DrawEllipse(palette.Tip, null, new Point(x, Math.Max(slice.Top, slice.Bottom - radius)), radius, radius * .48);
         }
+        if (reverse) draw.Pop();
     }
 
     private static void DrawSpark(DrawingContext draw, double x, double y, double radius, double opacity)

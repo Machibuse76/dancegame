@@ -11,21 +11,23 @@ internal sealed class StreakArrowTrail : FrameworkElement
     private static readonly Color[] Palette = [Colors.Aqua, Colors.GreenYellow, Colors.Orange, Colors.HotPink];
     private static readonly double[] Angles = [-90, 180, 0, 90];
     private static readonly Geometry Arrow = ComicArt.Arrow;
-    private static readonly DrawingGroup[,] Art = BuildArt();
+    private static readonly DrawingGroup[,,] Art = BuildArt();
     private readonly int lane;
     private Transform scale = Transform.Identity;
     private int tier;
+    private readonly int reverse;
 
-    private StreakArrowTrail(int lane, TranslateTransform motion)
+    private StreakArrowTrail(int lane, TranslateTransform motion, bool reverse)
     {
         this.lane = lane;
+        this.reverse = reverse ? 1 : 0;
         IsHitTestVisible = false;
         RenderTransform = motion;
         UseLayoutRounding = false;
     }
 
     public static void Update(Canvas canvas, ref StreakArrowTrail? trail, FrameworkElement head,
-        TranslateTransform motion, int lane, int tier, double seconds, double stepTime)
+        TranslateTransform motion, int lane, int tier, double seconds, double stepTime, bool reverse = false)
     {
         if (tier <= 0)
         {
@@ -34,7 +36,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
         }
         if (trail is null)
         {
-            trail = new StreakArrowTrail(lane, motion);
+            trail = new StreakArrowTrail(lane, motion, reverse);
             trail.Resize(head.Width, Canvas.GetLeft(head));
             int index = canvas.Children.IndexOf(head);
             if (index < 0) canvas.Children.Add(trail);
@@ -66,15 +68,16 @@ internal sealed class StreakArrowTrail : FrameworkElement
         base.OnRender(dc);
         if (tier is < 1 or > 4) return;
         dc.PushTransform(scale);
-        dc.DrawDrawing(Art[lane, tier - 1]);
+        dc.DrawDrawing(Art[lane, tier - 1, reverse]);
         dc.Pop();
     }
 
-    private static DrawingGroup[,] BuildArt()
+    private static DrawingGroup[,,] BuildArt()
     {
-        var drawings = new DrawingGroup[4, 4];
+        var drawings = new DrawingGroup[4, 4, 2];
         for (int direction = 0; direction < 4; direction++)
         for (int level = 0; level < 4; level++)
+        for (int reverse = 0; reverse < 2; reverse++)
         {
             var drawing = new DrawingGroup();
             using (var dc = drawing.Open())
@@ -82,7 +85,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
                 // Offsets are along scroll direction irrespective of arrow orientation.
                 foreach (var (offset, size, alpha) in new[] { (48d, .63d, (byte)48), (28d, .77d, (byte)88), (13d, .91d, (byte)139), (0d, 1d, (byte)210) })
                 {
-                    dc.PushTransform(new TranslateTransform(0, offset));
+                    dc.PushTransform(new TranslateTransform(0, reverse == 0 ? offset : -offset));
                     dc.PushTransform(new ScaleTransform(size, size, 50, 50));
                     dc.PushTransform(new RotateTransform(Angles[direction], 50, 50));
                     var color = Palette[level];
@@ -97,7 +100,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
                 }
             }
             drawing.Freeze();
-            drawings[direction, level] = drawing;
+            drawings[direction, level, reverse] = drawing;
         }
         return drawings;
     }

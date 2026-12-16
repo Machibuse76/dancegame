@@ -1,1056 +1,598 @@
+using System.Diagnostics;
 using System.IO;
-using IOPath = System.IO.Path;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using System.Windows.Threading;
 using PacDancegameDemo.Models;
+using IOPath = System.IO.Path;
 
 namespace PacDancegameDemo;
 
 public partial class MainWindow : Window
 {
-    private const int LaneCount = 4;
-    private const double PerfectWindow = 24;
-    private const double GoodWindow = 70;
-    private readonly MediaPlayer _player = new();
-    private readonly DispatcherTimer _beatTimer = new();
-    private readonly DispatcherTimer _feedbackTimer = new();
-    private readonly DispatcherTimer _backgroundTimer = new();
-    private readonly DispatcherTimer _countdownTimer = new();
-    private readonly DispatcherTimer _resultsDisplayTimer = new();
-    private readonly DispatcherTimer _previewTimer = new();
-    private readonly MediaPlayer _previewPlayer = new();
-    private readonly Random _random = new();
-    private readonly Brush _accentBrush;
-    private readonly Brush _perfectBrush = new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0xFF));
-    private readonly Brush _goodBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0xFF, 0xB0));
-    private readonly Brush _poorBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0xB0));
-    private readonly List<ArrowNote> _activeNotes = new();
-    private readonly Dictionary<int, ArrowNote> _activeHolds = new();
-    private int _score;
-    private int _perfectCount;
-    private int _goodCount;
-    private int _poorCount;
-    private int _perfectStreak;
-    private int _perfectMultiplier = 1;
-    private bool _failed;
-    private bool _isPlaying;
-    private int _bpm = 80;
-    private int _difficultyIndex = 1;
-    private readonly List<string> _backgroundImages = new();
-    private int _backgroundIndex = -1;
-    private int _totalArrowsSpawned;
-    private int _countdownValue;
-    private readonly List<SongItem> _songs = new();
-    private int _songIndex;
-    private SongItem? _currentSong;
-    private bool _hasVideoBackground;
+    private const string MenuControls = "↑ ↓  TRACK     ← →  CHART     ENTER / START  PLAY     F11  WINDOW     Q  EXIT";
+    private const string StageControls = "← ↓ ↑ →  STEP     HOLD UNTIL THE TAIL     ESC / BACK  TRACK SELECT";
+    private const string ResultsControls = "ENTER / START  TRACK SELECT     ESC / BACK  TRACK SELECT";
+    private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
+    private static readonly Color[] LaneColors = [
+        Color.FromRgb(80, 230, 255), Color.FromRgb(119, 159, 255),
+        Color.FromRgb(190, 119, 255), Color.FromRgb(255, 88, 187)];
+    private static readonly double[] Angles = [-90, 180, 0, 90];
+    private static readonly Geometry Arrow = Geometry.Parse("M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z");
+    // XInput also maps X/A/Y/B to left/down/up/right for simultaneous opposite steps.
+    private static readonly ushort[] FaceAndDpad = [0x4004, 0x1002, 0x8001, 0x2008];
+
+    private readonly MediaPlayer player = new();
+    private readonly MediaPlayer preview = new();
+    private readonly Stopwatch preRoll = new();
+    private readonly HashSet<Key> keys = new();
+    private readonly bool[] keyLane = new bool[4], padLane = new bool[4];
+    private readonly Dictionary<PlayStep, (System.Windows.Shapes.Path Head, Rectangle? Tail)> visible = new();
+    private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
+    private SongItem? selectedSong;
+    private IReadOnlyList<Chart> charts = [];
+    private Round? round;
+    private bool practice, inStage, started, initializing, fullScreen = true;
+    private double duration, feedbackUntil, approach, lastBackdrop = -1;
+    private int nextVisible;
+    private ushort previousPad;
+    private PlaylistSettings settings = new();
+
+    private sealed class PlaylistSettings
+    {
+        public PlaylistSettings() { }
+        public double Bpm { get; set; } = 120;
+        public double FirstBeatSeconds { get; set; }
+    }
 
     public MainWindow()
     {
         InitializeComponent();
-
-        _accentBrush = (Brush)Application.Current.Resources["AccentBrush"];
-        _player.MediaEnded += OnMediaEnded;
-
-        SongList.SelectionChanged += SongListOnSelectionChanged;
-        DifficultyList.SelectionChanged += DifficultyListOnSelectionChanged;
-
-        _beatTimer.Tick += BeatTimerOnTick;
-        _feedbackTimer.Interval = TimeSpan.FromSeconds(1);
-        _feedbackTimer.Tick += FeedbackTimerOnTick;
-        _backgroundTimer.Interval = TimeSpan.FromSeconds(6);
-        _backgroundTimer.Tick += BackgroundTimerOnTick;
-        _countdownTimer.Interval = TimeSpan.FromSeconds(1);
-        _countdownTimer.Tick += CountdownTimerOnTick;
-        _resultsDisplayTimer.Interval = TimeSpan.FromSeconds(15);
-        _resultsDisplayTimer.Tick += ResultsDisplayTimerOnTick;
-        _previewTimer.Interval = TimeSpan.FromSeconds(30);
-        _previewTimer.Tick += PreviewTimerOnTick;
-        Loaded += OnLoaded;
-        LoadSongs();
-        UpdateBpm();
-        UpdateScoreboard();
-        InitializeDifficultyList();
-    }
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
-    {
-        Focus();
-    }
-
-    private void OnMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        Focus();
-    }
-
-    private void LoadSongs()
-    {
-        var songPath = ResolveSongsPath();
-        Directory.CreateDirectory(songPath);
-
-        _songs.Clear();
-        _songs.AddRange(Directory.GetDirectories(songPath)
-            .Select(BuildSongFromFolder)
-            .Where(song => song is not null)
-            .Select(song => song!)
-            .OrderBy(song => song.Name)
-            .ToList());
-
-        SongList.ItemsSource = _songs;
-
-        if (_songs.Count > 0)
+        Footer.Text = MenuControls;
+        for (int i = 0; i < 4; i++)
         {
-            _songIndex = 0;
-            SetCurrentSong(_songs[_songIndex]);
-            SongList.SelectedIndex = 0;
+            targets[i] = NewArrow(i, receptor: true);
+            Receptors.Children.Add(targets[i]);
         }
-        else
+        SongList.SelectionChanged += (_, _) => SelectTrack();
+        DifficultyList.SelectionChanged += (_, _) => RefreshTrackDetails();
+        Field.SizeChanged += (_, _) => PlaceReceptors();
+        player.MediaOpened += (_, _) => PrepareRound();
+        player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
+        player.MediaEnded += (_, _) => FinishRound();
+        BackdropVideo.MediaEnded += (_, _) =>
         {
-            NowPlaying.Text = "No songs found";
-            SongPreviewTitle.Text = "No songs found";
+            if (!inStage) return;
+            BackdropVideo.Position = TimeSpan.Zero;
+            BackdropVideo.Play();
+        };
+        Loaded += (_, _) => { LoadTracks(); CompositionTarget.Rendering += Render; Activate(); Focus(); };
+        Deactivated += (_, _) => ClearInputs();
+        Closed += (_, _) =>
+        {
+            CompositionTarget.Rendering -= Render;
+            inStage = false;
+            player.Close();
+            preview.Close();
+            BackdropVideo.Close();
+        };
+    }
+
+    private void LoadTracks()
+    {
+        var songs = new List<SongItem>();
+        string folder = SongDirectory();
+        try
+        {
+            if (Directory.Exists(folder))
+                foreach (string path in Directory.EnumerateDirectories(folder))
+                    if (ReadSong(path) is { } song) songs.Add(song);
+        }
+        catch (IOException) { MenuHint.Text = "Couldn't read one or more song folders."; }
+        catch (UnauthorizedAccessException) { MenuHint.Text = "Song folders aren't readable."; }
+        songs = songs.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        try
+        {
+            songs.Insert(0, new SongItem { Name = "Neon Circuit", FilePath = MakeDemo(), IsDemo = true, FirstBeat = 2 });
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        SongList.ItemsSource = songs;
+        SongList.SelectedIndex = songs.Count > 1 ? 1 : songs.Count - 1;
+        if (songs.Count == 0)
+        {
+            StartButton.IsEnabled = false;
+            MenuHint.Text = "Add an MP3 or WAV to Assets/Songs and relaunch.";
         }
     }
 
-    private static SongItem? BuildSongFromFolder(string folderPath)
+    private static string SongDirectory()
     {
-        var mp3 = Directory.GetFiles(folderPath, "*.mp3").FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(mp3))
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var current = dir; current is not null; current = current.Parent)
         {
-            return null;
+            string candidate = IOPath.Combine(current.FullName, "Assets", "Songs");
+            if (Directory.Exists(candidate)) return candidate;
         }
+        return IOPath.Combine(dir.FullName, "Assets", "Songs");
+    }
 
-        var titleImage = IOPath.Combine(folderPath, "title.png");
-        var video = Directory.GetFiles(folderPath, "*.mp4").FirstOrDefault();
-        var images = Directory.GetFiles(folderPath)
-            .Where(file =>
-            {
-                var extension = IOPath.GetExtension(file);
-                return extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
-                    || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-                    || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
-            })
-            .Where(file => !file.Equals(titleImage, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
+    private static SongItem? ReadSong(string folder)
+    {
+        var files = Directory.EnumerateFiles(folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray();
+        bool Audio(string f) => IOPath.GetExtension(f).ToLowerInvariant() is ".mp3" or ".wav";
+        bool Picture(string f) => IOPath.GetExtension(f).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg";
+        string? sm = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".sm", StringComparison.OrdinalIgnoreCase));
+        var audio = files.FirstOrDefault(f => Audio(f) && IOPath.GetFileNameWithoutExtension(f)
+            .Equals(IOPath.GetFileNameWithoutExtension(sm), StringComparison.OrdinalIgnoreCase)) ?? files.FirstOrDefault(Audio);
+        if (audio is null) return null;
+        string? title = files.FirstOrDefault(f => Picture(f) && IOPath.GetFileNameWithoutExtension(f).Equals("title", StringComparison.OrdinalIgnoreCase));
+        PlaylistSettings config = new();
+        string json = IOPath.Combine(folder, "song.settings.json");
+        try
+        {
+            if (File.Exists(json))
+                config = JsonSerializer.Deserialize<PlaylistSettings>(File.ReadAllText(json),
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+        }
+        catch (JsonException) { }
+        catch (IOException) { }
         return new SongItem
         {
-            Name = IOPath.GetFileNameWithoutExtension(mp3),
-            FilePath = mp3,
-            ImagePath = File.Exists(titleImage) ? titleImage : null,
-            VideoPath = video,
-            BackgroundImages = images
+            Name = IOPath.GetFileNameWithoutExtension(audio), FilePath = audio, ImagePath = title,
+            ChartPath = sm, VideoPath = files.FirstOrDefault(f => IOPath.GetExtension(f).Equals(".mp4", StringComparison.OrdinalIgnoreCase)),
+            BackgroundImages = files.Where(f => Picture(f) && f != title).ToList(),
+            PracticeBpm = double.IsFinite(config.Bpm) ? Math.Clamp(config.Bpm, 40, 300) : 120,
+            FirstBeat = double.IsFinite(config.FirstBeatSeconds) ? Math.Clamp(config.FirstBeatSeconds, -60, 60) : 0
         };
     }
 
-    private static string ResolveSongsPath()
+    private void SelectTrack()
     {
-        var basePath = AppContext.BaseDirectory;
-        var directPath = IOPath.Combine(basePath, "Assets", "Songs");
-        if (Directory.Exists(directPath))
+        if (SongList.SelectedItem is not SongItem song || inStage) return;
+        selectedSong = song;
+        TrackTitle.Text = song.Name;
+        Cover.Source = ReadImage(song.ImagePath);
+        practice = song.ChartPath is null;
+        settings = new() { Bpm = song.PracticeBpm, FirstBeatSeconds = song.FirstBeat };
+        initializing = true;
+        try
         {
-            return directPath;
+            charts = practice
+                ? PracticeNames.Select(n => new Chart(n, 0, settings.Bpm, [])).ToArray()
+                : Charts.ReadSm(File.ReadAllText(song.ChartPath!));
+            DifficultyList.ItemsSource = charts;
+            DifficultyList.SelectedIndex = practice ? 1 : 0;
+            StartButton.IsEnabled = true;
+            MenuHint.Text = practice && !song.IsDemo ? "+ / −  BPM   •   [ / ]  FIRST BEAT (25 ms)" : "STEP ON THE BEAT";
         }
-
-        var current = new DirectoryInfo(basePath);
-        while (current is not null)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {
-            var candidate = IOPath.Combine(current.FullName, "Assets", "Songs");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            current = current.Parent;
+            charts = [];
+            DifficultyList.ItemsSource = charts;
+            StartButton.IsEnabled = false;
+            MenuHint.Text = ex.Message;
         }
-
-        return directPath;
+        finally { initializing = false; }
+        RefreshTrackDetails();
+        PreviewSong();
     }
 
-    private void SetCurrentSong(SongItem song)
+    private void RefreshTrackDetails()
     {
-        _currentSong = song;
-        NowPlaying.Text = song.Name;
-        SongPreviewTitle.Text = song.Name;
+        if (initializing || selectedSong is null) return;
+        TrackDetails.Text = selectedSong.IsDemo ? "INCLUDED DEMO   /   120 BPM"
+            : practice ? $"PRACTICE   /   {settings.Bpm:0.##} BPM   /   FIRST BEAT {settings.FirstBeatSeconds:0.000} s"
+            : DifficultyList.SelectedItem is Chart chart ? $"STEP CHART   /   STARTS AT {chart.Bpm:0.##} BPM   /   {chart.Steps.Count} NOTES"
+            : "CHART UNAVAILABLE";
+    }
 
-        if (!string.IsNullOrWhiteSpace(song.ImagePath) && File.Exists(song.ImagePath))
+    private void PreviewSong()
+    {
+        preview.Close();
+        if (selectedSong is null || selectedSong.IsDemo || !Menu.IsVisible) return;
+        preview.Volume = .35;
+        preview.Open(new Uri(selectedSong.FilePath));
+        preview.Play();
+    }
+
+    private void OnStartClick(object sender, RoutedEventArgs e) => BeginRound();
+    private void OnBackClick(object sender, RoutedEventArgs e) => ToMenu();
+
+    private void BeginRound()
+    {
+        if (inStage || Results.IsVisible || selectedSong is null || DifficultyList.SelectedItem is not Chart) return;
+        preview.Close();
+        round = null;
+        started = false;
+        preRoll.Reset();
+        inStage = true;
+        nextVisible = 0;
+        feedbackUntil = 0;
+        lastBackdrop = -1;
+        visible.Clear();
+        Notes.Children.Clear();
+        Menu.Visibility = Visibility.Collapsed;
+        Stage.Visibility = Visibility.Visible;
+        Footer.Text = StageControls;
+        PlayingTitle.Text = selectedSong.Name;
+        PlayingChart.Text = ((Chart)DifficultyList.SelectedItem).Label;
+        Score.Text = "0000000";
+        Combo.Text = Feedback.Text = "";
+        Countdown.Text = "LOADING";
+        TrackProgress.Value = 0;
+        Groove.Value = .65;
+        Backdrop.Source = ReadImage(selectedSong.ImagePath);
+        player.Open(new Uri(selectedSong.FilePath));
+        PlaceReceptors();
+    }
+
+    private void PrepareRound()
+    {
+        if (!inStage || round is not null || DifficultyList.SelectedItem is not Chart chart || !player.NaturalDuration.HasTimeSpan) return;
+        duration = player.NaturalDuration.TimeSpan.TotalSeconds;
+        if (practice)
+            chart = Charts.Practice(Math.Max(0, DifficultyList.SelectedIndex), settings.Bpm, settings.FirstBeatSeconds, duration);
+        var playable = chart.Steps.Where(n => n.Time >= 0 && n.Time < duration && (n.Tail is null || n.Tail <= duration)).ToArray();
+        if (playable.Length == 0) { ShowProblem("There are no playable notes within the audio. Check the chart offset or track length."); return; }
+        approach = DifficultyList.SelectedIndex switch { 0 => 2.1, 1 => 1.75, _ => 1.55 };
+        round = new Round(playable);
+        round.Judged += ShowJudgement;
+        preRoll.Restart();
+    }
+
+    private void Render(object? sender, EventArgs e)
+    {
+        PollPad();
+        if (!inStage || round is null) return;
+        if (!started && preRoll.Elapsed.TotalSeconds >= 3)
         {
-            BackgroundImage.Source = new BitmapImage(new Uri(song.ImagePath));
-            SongPreviewImage.Source = new BitmapImage(new Uri(song.ImagePath));
+            Countdown.Text = "";
+            started = true;
+            player.Play();
+            if (selectedSong?.VideoPath is { } video)
+            {
+                BackdropVideo.Visibility = Visibility.Visible;
+                BackdropVideo.Source = new Uri(video);
+                BackdropVideo.Play();
+            }
         }
+
+        double now = Clock();
+        if (!started) Countdown.Text = Math.Max(1, Math.Ceiling(-now)).ToString("0");
         else
         {
-            BackgroundImage.Source = null;
-            SongPreviewImage.Source = null;
+            round.Advance(now);
+            if (round.Failed) { ShowResults(true); return; }
+            if (feedbackUntil > 0 && now > feedbackUntil) { Feedback.Text = ""; feedbackUntil = 0; }
+            TrackProgress.Value = Math.Clamp(now / duration, 0, 1);
+            CycleBackdrop(now);
         }
-
-        _backgroundImages.Clear();
-        _backgroundImages.AddRange(song.BackgroundImages);
-        _backgroundIndex = 0;
-        _hasVideoBackground = !string.IsNullOrWhiteSpace(song.VideoPath) && File.Exists(song.VideoPath);
-
-        StartPreviewIfIdle();
+        DrawNotes(now);
     }
 
-    private void SongListOnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private double Clock() => started ? player.Position.TotalSeconds : preRoll.Elapsed.TotalSeconds - 3;
+
+    private void ShowJudgement(Judge judge, bool hold)
     {
-        if (SongList.SelectedItem is not SongItem song)
+        if (round is null) return;
+        Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
+        Feedback.Foreground = judge switch
         {
-            return;
+            Judge.Marvelous => Brushes.Aqua, Judge.Perfect => Brushes.Gold, Judge.Great => Brushes.SpringGreen,
+            Judge.Good => Brushes.LightSkyBlue, _ => Brushes.HotPink
+        };
+        Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
+        Score.Text = round.Score.ToString("0000000");
+        Groove.Value = round.Life;
+        Groove.Foreground = round.Life < .25 ? Brushes.HotPink : Brushes.MediumSpringGreen;
+        feedbackUntil = Clock() + .65;
+    }
+
+    private void DrawNotes(double now)
+    {
+        if (round is null || Notes.ActualWidth <= 0 || Notes.ActualHeight <= 80) return;
+        while (nextVisible < round.Steps.Count && round.Steps[nextVisible].Note.Time <= now + approach)
+        {
+            var step = round.Steps[nextVisible++];
+            if (step.State == StepState.Done) continue;
+            var head = NewArrow(step.Note.Lane, receptor: false);
+            Rectangle? tail = null;
+            if (step.Note.Tail is not null)
+            {
+                tail = new Rectangle { RadiusX = 7, RadiusY = 7, Fill = new SolidColorBrush(LaneColors[step.Note.Lane]) { Opacity = .63 } };
+                Notes.Children.Add(tail);
+            }
+            Notes.Children.Add(head);
+            visible.Add(step, (head, tail));
         }
-
-        _songIndex = _songs.IndexOf(song);
-        SetCurrentSong(song);
-    }
-
-    private void StartGame()
-    {
-        if (_currentSong is null)
+        double size = SizeFor(Notes.ActualWidth);
+        double line = LineY(Notes.ActualHeight);
+        double speed = (Notes.ActualHeight - line + size / 2) / approach;
+        foreach (var (s, visual) in visible.ToArray())
         {
-            return;
+            if (s.State == StepState.Done)
+            {
+                Notes.Children.Remove(visual.Head);
+                if (visual.Tail is not null) Notes.Children.Remove(visual.Tail);
+                visible.Remove(s);
+                continue;
+            }
+            double center = s.State == StepState.Holding ? line : line + (s.Note.Time - now) * speed;
+            double x = LaneCenter(s.Note.Lane, Notes.ActualWidth);
+            Place(visual.Head, s.Note.Lane, x, center, size);
+            if (visual.Tail is { } tail && s.Note.Tail is { } end)
+            {
+                tail.Width = size * .34;
+                double bottom = Math.Min(Notes.ActualHeight + size, line + (end - now) * speed);
+                tail.Height = Math.Max(0, bottom - center);
+                Canvas.SetLeft(tail, x - tail.Width / 2);
+                Canvas.SetTop(tail, center);
+            }
         }
-
-        ResetFailureState();
-        SongCarouselPanel.Visibility = Visibility.Collapsed;
-        ScorePanel.Visibility = Visibility.Visible;
-        NowPlayingPanel.Visibility = Visibility.Visible;
-        _isPlaying = true;
-        StopPreview();
-        _resultsDisplayTimer.Stop();
-        _player.Open(new Uri(_currentSong.FilePath));
-        _player.Play();
-        StartBackgroundCycle();
-        ResetSessionStats();
-        StartGameCountdown();
     }
 
-    private void StartBeatTimer()
-    {
-        _beatTimer.Stop();
-        var interval = TimeSpan.FromSeconds(60d / _bpm);
-        _beatTimer.Interval = interval;
-        _beatTimer.Start();
-    }
+    private static double SizeFor(double width) => Math.Clamp(width / 4 - 15, 25, 76);
+    private static double LineY(double height) => Math.Clamp(height * .13, 45, 81);
+    private static double LaneCenter(int lane, double width) => (lane + .5) * width / 4;
 
-    private void BeatTimerOnTick(object? sender, EventArgs e)
+    private static System.Windows.Shapes.Path NewArrow(int lane, bool receptor)
     {
-        SpawnBeatNotes();
-    }
-
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Q)
+        Color color = LaneColors[lane];
+        return new()
         {
-            Close();
+            Data = Arrow, Stretch = Stretch.Fill,
+            Stroke = new SolidColorBrush(receptor ? color : Colors.White), StrokeThickness = receptor ? 2.5 : 2,
+            Fill = receptor ? new SolidColorBrush(Color.FromArgb(210, 10, 18, 39))
+                : new LinearGradientBrush(Colors.White, color, 72),
+            Effect = receptor ? null : new DropShadowEffect { Color = color, BlurRadius = 10, ShadowDepth = 0, Opacity = .65 }
+        };
+    }
+
+    private static void Place(System.Windows.Shapes.Path p, int lane, double x, double y, double size)
+    {
+        if (p.Width != size)
+        {
+            p.Width = p.Height = size;
+            p.RenderTransform = new RotateTransform(Angles[lane], size / 2, size / 2);
+        }
+        Canvas.SetLeft(p, x - size / 2);
+        Canvas.SetTop(p, y - size / 2);
+    }
+
+    private void PlaceReceptors()
+    {
+        for (int i = 0; i < 4; i++)
+            Place(targets[i], i, LaneCenter(i, Receptors.ActualWidth), LineY(Receptors.ActualHeight), SizeFor(Receptors.ActualWidth));
+    }
+
+    private void LaneChanged(int lane, bool pressed)
+    {
+        targets[lane].Fill = pressed ? new SolidColorBrush(Color.FromArgb(135, LaneColors[lane].R, LaneColors[lane].G, LaneColors[lane].B))
+            : new SolidColorBrush(Color.FromArgb(210, 10, 18, 39));
+        if (!started || !inStage || round is null) return;
+        if (pressed)
+        {
+            if (round.Press(lane, Clock()) && Feedback.Text.Length == 0 && !round.Failed) Feedback.Text = "HOLD";
+        }
+        else round.Release(lane, Clock());
+    }
+
+    private static int KeyLane(Key key) => key switch
+    {
+        Key.Left or Key.A => 0, Key.Down or Key.S => 1, Key.Up or Key.W => 2, Key.Right or Key.D => 3, _ => -1
+    };
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F11) { ToggleWindow(); e.Handled = true; return; }
+        if (e.Key == Key.Q) { Close(); e.Handled = true; return; }
+        if (e.Key == Key.Escape) { if (!Menu.IsVisible) ToMenu(); e.Handled = true; return; }
+        if (e.Key is Key.Enter or Key.Space or Key.D1 or Key.NumPad1)
+        {
+            if (!e.IsRepeat) ActivateSelection();
             e.Handled = true;
             return;
         }
-
-        if (!_isPlaying && (e.Key == Key.Enter || e.Key == Key.Space || e.Key == Key.D1 || e.Key == Key.NumPad1))
+        int lane = KeyLane(e.Key);
+        if (lane >= 0)
         {
-            StartGame();
+            if (!inStage && Menu.IsVisible) Navigate(lane);
+            else if (inStage && !e.IsRepeat && keys.Add(e.Key)) SetKeyboardLane(lane, true);
             e.Handled = true;
             return;
         }
-
-        if (!_isPlaying)
+        if (Menu.IsVisible && practice && selectedSong?.IsDemo == false)
         {
-            if (e.Key == Key.Up)
+            switch (e.Key)
             {
-                SelectPreviousSong();
-                e.Handled = true;
+                case Key.OemPlus: case Key.Add: settings.Bpm = Math.Min(300, settings.Bpm + 1); break;
+                case Key.OemMinus: case Key.Subtract: settings.Bpm = Math.Max(40, settings.Bpm - 1); break;
+                case Key.OemOpenBrackets: settings.FirstBeatSeconds = Math.Max(-60, settings.FirstBeatSeconds - .025); break;
+                case Key.OemCloseBrackets: settings.FirstBeatSeconds = Math.Min(60, settings.FirstBeatSeconds + .025); break;
+                default: return;
             }
-            else if (e.Key == Key.Down)
-            {
-                SelectNextSong();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Left)
-            {
-                SetDifficultyIndex(_difficultyIndex - 1);
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Right)
-            {
-                SetDifficultyIndex(_difficultyIndex + 1);
-                e.Handled = true;
-            }
-            return;
+            RefreshTrackDetails();
+            e.Handled = true;
         }
+    }
 
-        var lane = e.Key switch
-        {
-            Key.Left => 0,
-            Key.Down => 1,
-            Key.Up => 2,
-            Key.Right => 3,
-            _ => -1
-        };
-
-        if (lane < 0)
-        {
-            return;
-        }
-
-        HandleHit(lane);
+    private void OnKeyUp(object sender, KeyEventArgs e)
+    {
+        int lane = KeyLane(e.Key);
+        if (lane < 0 || !keys.Remove(e.Key)) return;
+        SetKeyboardLane(lane, keys.Any(k => KeyLane(k) == lane));
         e.Handled = true;
     }
 
-    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    private void SetKeyboardLane(int lane, bool value)
     {
-        if (!_isPlaying)
+        bool before = keyLane[lane] || padLane[lane];
+        keyLane[lane] = value;
+        if (before != (value || padLane[lane])) LaneChanged(lane, value || padLane[lane]);
+    }
+
+    private void ClearInputs()
+    {
+        keys.Clear();
+        for (int lane = 0; lane < 4; lane++) SetKeyboardLane(lane, false);
+    }
+
+    private void PollPad()
+    {
+        ushort current = Pad.Buttons();
+        int rising = current & ~previousPad;
+        previousPad = current;
+        bool wasStage = inStage;
+        for (int i = 0; i < 4; i++)
         {
-            return;
+            bool pressed = (current & FaceAndDpad[i]) != 0;
+            if (pressed == padLane[i]) continue;
+            padLane[i] = pressed;
+            if (wasStage && !keyLane[i]) LaneChanged(i, pressed);
+            else if (pressed && Menu.IsVisible && (rising & 0x000F & FaceAndDpad[i]) != 0) Navigate(i);
         }
+        if ((rising & 0x0020) != 0 && !Menu.IsVisible) ToMenu();
+        else if ((rising & 0x0010) != 0) ActivateSelection();
+    }
 
-        var lane = e.Key switch
-        {
-            Key.Left => 0,
-            Key.Down => 1,
-            Key.Up => 2,
-            Key.Right => 3,
-            _ => -1
-        };
+    private void ActivateSelection()
+    {
+        if (Results.IsVisible) ToMenu();
+        else if (Menu.IsVisible) BeginRound();
+    }
 
-        if (lane < 0)
+    private void Navigate(int lane)
+    {
+        if (lane is 1 or 2 && SongList.Items.Count > 0)
         {
-            return;
+            SongList.SelectedIndex = (SongList.SelectedIndex + (lane == 1 ? 1 : SongList.Items.Count - 1)) % SongList.Items.Count;
+            SongList.ScrollIntoView(SongList.SelectedItem);
         }
-
-        HandleHoldRelease(lane);
-        e.Handled = true;
+        else if (lane is 0 or 3 && charts.Count > 0)
+            DifficultyList.SelectedIndex = Math.Clamp(DifficultyList.SelectedIndex + (lane == 0 ? -1 : 1), 0, charts.Count - 1);
     }
 
-    private void UpdateBpm()
+    private void CycleBackdrop(double now)
     {
-        BpmValue.Text = $"{_bpm} BPM";
+        if (selectedSong is not { } song || song.VideoPath is not null || song.BackgroundImages.Count == 0) return;
+        int index = (int)(now / 6) % song.BackgroundImages.Count;
+        if (index == lastBackdrop) return;
+        lastBackdrop = index;
+        Backdrop.Source = ReadImage(song.BackgroundImages[index]);
     }
 
-    private void SpawnBeatNotes()
+    private static BitmapImage? ReadImage(string? path)
     {
-        SpawnArrow();
-        if (_random.NextDouble() < 0.25)
+        if (path is null) return null;
+        try
         {
-            SpawnArrow();
+            var result = new BitmapImage();
+            result.BeginInit();
+            result.UriSource = new Uri(path);
+            result.CacheOption = BitmapCacheOption.OnLoad;
+            result.DecodePixelWidth = 1280;
+            result.EndInit();
+            result.Freeze();
+            return result;
         }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or ArgumentException) { return null; }
     }
 
-    private void SpawnArrow()
+    private void FinishRound()
     {
-        var laneWidth = GetLaneWidth();
-        if (laneWidth <= 0 || ArrowCanvas.ActualHeight <= 0)
+        if (!inStage || !started || round is null) return;
+        round.Advance(duration);
+        round.FinishSong();
+        ShowResults(round.Failed);
+    }
+
+    private void ShowResults(bool failed)
+    {
+        if (round is null) return;
+        var result = round;
+        StopStage();
+        ResultsTitle.Text = failed ? "STAGE FAILED" : "STAGE CLEAR";
+        Grade.Text = failed ? "E" : result.Accuracy switch { >= .9999 => "AAA", >= .95 => "AA", >= .90 => "A", >= .80 => "B", >= .70 => "C", _ => "D" };
+        ResultsScore.Text = $"{result.Score:0000000}   /   {result.Accuracy:P1} ACCURACY";
+        int[] c = result.Counts;
+        ResultsJudges.Text = $"MARVELOUS {c[0]}  ·  PERFECT {c[1]}  ·  GREAT {c[2]}  ·  GOOD {c[3]}  ·  MISS {c[4]}\nHOLD OK {result.Holds}  ·  MAX COMBO {result.BestCombo}";
+        Results.Visibility = Visibility.Visible;
+        Footer.Text = ResultsControls;
+    }
+
+    private void StopStage()
+    {
+        inStage = started = false;
+        ClearInputs();
+        preRoll.Reset();
+        player.Close();
+        BackdropVideo.Close();
+        BackdropVideo.Source = null;
+        BackdropVideo.Visibility = Visibility.Collapsed;
+        Notes.Children.Clear();
+        visible.Clear();
+        Stage.Visibility = Visibility.Collapsed;
+    }
+
+    private void ToMenu()
+    {
+        StopStage();
+        Results.Visibility = Visibility.Collapsed;
+        Menu.Visibility = Visibility.Visible;
+        Footer.Text = MenuControls;
+        PreviewSong();
+    }
+
+    private void ShowProblem(string message)
+    {
+        ToMenu();
+        MenuHint.Text = message;
+    }
+
+    private void ToggleWindow()
+    {
+        fullScreen = !fullScreen;
+        WindowState = WindowState.Normal;
+        WindowStyle = fullScreen ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        if (fullScreen) WindowState = WindowState.Maximized;
+    }
+
+    private static string MakeDemo()
+    {
+        string dir = IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PacDancegameDemo");
+        Directory.CreateDirectory(dir);
+        string file = IOPath.Combine(dir, "neon-circuit-v1.wav");
+        const int sampleRate = 22050, seconds = 34, dataSize = sampleRate * seconds * 2;
+        if (File.Exists(file) && new FileInfo(file).Length == dataSize + 44) return file;
+        using var writer = new BinaryWriter(File.Create(file));
+        foreach (char c in "RIFF") writer.Write((byte)c);
+        writer.Write(36 + dataSize);
+        foreach (char c in "WAVEfmt ") writer.Write((byte)c);
+        writer.Write(16); writer.Write((short)1); writer.Write((short)1);
+        writer.Write(sampleRate); writer.Write(sampleRate * 2); writer.Write((short)2); writer.Write((short)16);
+        foreach (char c in "data") writer.Write((byte)c);
+        writer.Write(dataSize);
+        int[] progression = [0, 3, 7, 5];
+        int[] riff = [12, 19, 24, 15, 12, 19, 22, 15];
+        var noise = new Random(276);
+        for (int i = 0; i < sampleRate * seconds; i++)
         {
-            return;
+            double t = i / (double)sampleRate, b = t % .5, e = t % .25;
+            int bar = (int)(t / 2), pulse = (int)(t * 4);
+            double f = 55 * Math.Pow(2, progression[bar % 4] / 12d);
+            double kick = Math.Sin(Math.Tau * (42 * b + 9 * (1 - Math.Exp(-b * 26)))) * Math.Exp(-b * 26) * .32;
+            double hat = (noise.NextDouble() * 2 - 1) * Math.Exp(-e * 57) * ((pulse & 1) == 1 ? .16 : .075);
+            double bass = Math.Sin(Math.Tau * f * e) * Math.Exp(-e * 9) * Math.Min(1, e * 110) * .21;
+            double lead = Math.Sin(Math.Tau * (f * Math.Pow(2, (riff[pulse % 8] + 12) / 12d)) * e) * Math.Exp(-e * 17)
+                          * Math.Min(1, e * 100) * .12;
+            double gain = Math.Clamp((seconds - t) * 3, 0, 1);
+            writer.Write((short)((kick + hat + bass + lead) * gain * short.MaxValue));
         }
-
-        var lane = _random.Next(LaneCount);
-        var arrowSize = Math.Min(90, laneWidth - 8);
-        var xOffset = laneWidth * lane + (laneWidth - arrowSize) / 2;
-
-        var arrow = CreateArrowShape(lane, arrowSize);
-
-        var isHold = _random.NextDouble() < 0.2;
-        Rectangle? trail = null;
-        if (isHold)
-        {
-            var trailHeight = Math.Max(arrowSize * 2.6, ArrowCanvas.ActualHeight * 0.3);
-            trail = new Rectangle
-            {
-                Width = arrowSize * 0.35,
-                Height = trailHeight,
-                Fill = new SolidColorBrush(Color.FromArgb(160, 0x3D, 0xDC, 0xFF)),
-                RadiusX = 6,
-                RadiusY = 6
-            };
-            Canvas.SetLeft(trail, xOffset + (arrowSize - trail.Width) / 2);
-            Canvas.SetTop(trail, ArrowCanvas.ActualHeight + arrowSize + (arrowSize / 2));
-            ArrowCanvas.Children.Add(trail);
-        }
-
-        Canvas.SetLeft(arrow, xOffset);
-        Canvas.SetTop(arrow, ArrowCanvas.ActualHeight + arrowSize);
-        ArrowCanvas.Children.Add(arrow);
-
-        var note = new ArrowNote(arrow, lane, isHold, trail);
-        _activeNotes.Add(note);
-        _totalArrowsSpawned += 1;
-
-        var bpm = Math.Max(60, _bpm);
-        var travelSeconds = Math.Max(0.9, 120d / bpm);
-        var animation = new DoubleAnimation
-        {
-            From = ArrowCanvas.ActualHeight + arrowSize,
-            To = -arrowSize,
-            Duration = TimeSpan.FromSeconds(travelSeconds),
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut }
-        };
-
-        animation.Completed += (_, _) => HandleNoteCompletion(note);
-        arrow.BeginAnimation(Canvas.TopProperty, animation);
-
-        if (trail is not null)
-        {
-            trail.BeginAnimation(Canvas.TopProperty, animation);
-        }
-    }
-
-    private void HandleHit(int lane)
-    {
-        if (ArrowCanvas.ActualHeight <= 0)
-        {
-            return;
-        }
-
-        var middle = ArrowCanvas.ActualHeight / 2;
-        var candidate = _activeNotes
-            .Where(note => note.Lane == lane && (!note.IsHold || !note.IsHolding))
-            .Select(note => new { note, distance = Math.Abs(GetNoteCenterY(note) - middle) })
-            .OrderBy(result => result.distance)
-            .FirstOrDefault();
-
-        if (candidate is null)
-        {
-            return;
-        }
-
-        if (candidate.note.IsHold)
-        {
-            if (candidate.note.IsHolding)
-            {
-                return;
-            }
-
-            if (candidate.distance > GoodWindow)
-            {
-                return;
-            }
-
-            _activeHolds[lane] = candidate.note;
-            candidate.note.IsHolding = true;
-            candidate.note.HoldStartDistance = candidate.distance;
-            return;
-        }
-
-        if (candidate.distance > GoodWindow)
-        {
-            return;
-        }
-
-        if (candidate.distance <= PerfectWindow)
-        {
-            _perfectCount += 1;
-            _perfectStreak += 1;
-            if (_perfectStreak % 5 == 0)
-            {
-                _perfectMultiplier += 1;
-            }
-
-            _score += 100 * _perfectMultiplier;
-            ShowHitResult("Perfect", _perfectBrush, lane);
-            ApplyHitEffect(candidate.note, _perfectBrush);
-        }
-        else
-        {
-            _goodCount += 1;
-            _score += 50;
-            ResetPerfectStreak();
-            ShowHitResult("Good", _goodBrush, lane);
-            ApplyHitEffect(candidate.note, _goodBrush);
-        }
-
-        RemoveNote(candidate.note);
-        UpdateScoreboard();
-    }
-
-    private void HandleHoldRelease(int lane)
-    {
-        if (!_activeHolds.TryGetValue(lane, out var note))
-        {
-            return;
-        }
-
-        _activeHolds.Remove(lane);
-        note.IsHolding = false;
-
-        var middle = ArrowCanvas.ActualHeight / 2;
-        var distance = Math.Abs(GetNoteCenterY(note) - middle);
-        var startDistance = note.HoldStartDistance;
-
-        if (startDistance <= PerfectWindow && distance <= PerfectWindow)
-        {
-            _perfectCount += 1;
-            _perfectStreak += 1;
-            if (_perfectStreak % 5 == 0)
-            {
-                _perfectMultiplier += 1;
-            }
-
-            _score += 100 * _perfectMultiplier;
-            ShowHitResult("Perfect", _perfectBrush, lane);
-            ApplyHitEffect(note, _perfectBrush);
-        }
-        else if (startDistance <= GoodWindow && distance <= GoodWindow)
-        {
-            _goodCount += 1;
-            _score += 50;
-            ResetPerfectStreak();
-            ShowHitResult("Good", _goodBrush, lane);
-            ApplyHitEffect(note, _goodBrush);
-        }
-        else
-        {
-            RegisterPoor(lane);
-        }
-
-        RemoveNote(note);
-        UpdateScoreboard();
-    }
-
-    private double GetNoteCenterY(ArrowNote note)
-    {
-        var position = note.Element.TranslatePoint(new Point(0, 0), ArrowCanvas);
-        return position.Y + note.Element.ActualHeight / 2;
-    }
-
-    private void HandleNoteCompletion(ArrowNote note)
-    {
-        if (!_activeNotes.Contains(note))
-        {
-            return;
-        }
-
-        if (note.IsHold)
-        {
-            _activeHolds.Remove(note.Lane);
-        }
-
-        RegisterPoor(note.Lane);
-        RemoveNote(note);
-    }
-
-    private void RegisterPoor(int lane)
-    {
-        _poorCount += 1;
-        ResetPerfectStreak();
-        ShowHitResult("Poor", _poorBrush, lane);
-        UpdateScoreboard();
-
-        if (_poorCount >= 100)
-        {
-            TriggerFailure();
-        }
-    }
-
-    private void RemoveNote(ArrowNote note)
-    {
-        _activeNotes.Remove(note);
-        ArrowCanvas.Children.Remove(note.Element);
-        if (note.Trail is not null)
-        {
-            ArrowCanvas.Children.Remove(note.Trail);
-        }
-    }
-
-    private void ClearActiveNotes()
-    {
-        _activeNotes.Clear();
-        _activeHolds.Clear();
-    }
-
-    private void UpdateScoreboard()
-    {
-        ScoreText.Text = $"Score: {_score}";
-        PerfectText.Text = $"Perfect: {_perfectCount}";
-        PerfectMultiplierText.Text = $"x{_perfectMultiplier}";
-        GoodText.Text = $"Good: {_goodCount}";
-        PoorText.Text = $"Poor: {_poorCount}";
-        UpdatePerfectGlow();
-    }
-
-    private void ShowHitResult(string result, Brush brush, int lane)
-    {
-        if (_failed)
-        {
-            return;
-        }
-
-        ClearHitResult();
-        HitResultText.Text = result;
-        HitResultText.Foreground = brush;
-        Grid.SetColumn(HitResultText, lane);
-        _feedbackTimer.Stop();
-        _feedbackTimer.Start();
-    }
-
-    private void ApplyHitEffect(ArrowNote note, Brush brush)
-    {
-        var color = brush is SolidColorBrush solid ? solid.Color : Colors.White;
-        var glow = new DropShadowEffect
-        {
-            Color = color,
-            BlurRadius = 0,
-            ShadowDepth = 0,
-            Opacity = 0.9
-        };
-
-        note.Element.Effect = glow;
-
-        var blurAnimation = new DoubleAnimation
-        {
-            From = 0,
-            To = 24,
-            Duration = TimeSpan.FromMilliseconds(160),
-            AutoReverse = true
-        };
-        blurAnimation.Completed += (_, _) => note.Element.Effect = null;
-        glow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, blurAnimation);
-
-        var opacityAnimation = new DoubleAnimation
-        {
-            From = 0.9,
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(300)
-        };
-        glow.BeginAnimation(DropShadowEffect.OpacityProperty, opacityAnimation);
-    }
-
-    private void FeedbackTimerOnTick(object? sender, EventArgs e)
-    {
-        ClearHitResult();
-    }
-
-    private void ClearHitResult()
-    {
-        _feedbackTimer.Stop();
-        HitResultText.Text = string.Empty;
-        Grid.SetColumn(HitResultText, 0);
-    }
-
-    private void ResetPerfectStreak()
-    {
-        _perfectStreak = 0;
-        _perfectMultiplier = 1;
-    }
-
-    private void UpdatePerfectGlow()
-    {
-        if (_perfectStreak >= 5)
-        {
-            PerfectText.Effect = new DropShadowEffect
-            {
-                Color = Colors.Cyan,
-                BlurRadius = 18,
-                ShadowDepth = 0,
-                Opacity = 0.9
-            };
-        }
-        else
-        {
-            PerfectText.Effect = null;
-        }
-    }
-
-    private void StartBackgroundCycle()
-    {
-        if (_hasVideoBackground && _currentSong?.VideoPath is { } videoPath)
-        {
-            StartVideoBackground(videoPath);
-            return;
-        }
-
-        StopVideoBackground();
-
-        if (_backgroundImages.Count == 0)
-        {
-            BackgroundImage.Source = _currentSong?.ImagePath is { } titlePath && File.Exists(titlePath)
-                ? new BitmapImage(new Uri(titlePath))
-                : null;
-            return;
-        }
-
-        _backgroundTimer.Stop();
-        if (_backgroundIndex < 0 || _backgroundIndex >= _backgroundImages.Count)
-        {
-            _backgroundIndex = 0;
-        }
-
-        SetBackgroundImage(_backgroundImages[_backgroundIndex]);
-        _backgroundTimer.Start();
-    }
-
-    private void BackgroundTimerOnTick(object? sender, EventArgs e)
-    {
-        if (_backgroundImages.Count == 0 || _failed)
-        {
-            return;
-        }
-
-        _backgroundIndex = (_backgroundIndex + 1) % _backgroundImages.Count;
-        SetBackgroundImage(_backgroundImages[_backgroundIndex]);
-    }
-
-    private void SetBackgroundImage(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
-        BackgroundImage.Source = new BitmapImage(new Uri(path));
-    }
-
-    private void StartVideoBackground(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
-        BackgroundVideo.Visibility = Visibility.Visible;
-        BackgroundImage.Visibility = Visibility.Collapsed;
-        BackgroundVideo.Source = new Uri(path);
-        BackgroundVideo.MediaEnded -= OnBackgroundVideoEnded;
-        BackgroundVideo.MediaEnded += OnBackgroundVideoEnded;
-        BackgroundVideo.Position = TimeSpan.Zero;
-        BackgroundVideo.Play();
-    }
-
-    private void StopVideoBackground()
-    {
-        BackgroundVideo.Stop();
-        BackgroundVideo.Source = null;
-        BackgroundVideo.Visibility = Visibility.Collapsed;
-        BackgroundImage.Visibility = Visibility.Visible;
-        BackgroundVideo.MediaEnded -= OnBackgroundVideoEnded;
-    }
-
-    private void OnBackgroundVideoEnded(object? sender, RoutedEventArgs e)
-    {
-        BackgroundVideo.Position = TimeSpan.Zero;
-        BackgroundVideo.Play();
-    }
-
-    private void TriggerFailure()
-    {
-        if (_failed)
-        {
-            return;
-        }
-
-        _failed = true;
-        EndSong(failed: true, showResults: true);
-    }
-
-    private void OnMediaEnded(object? sender, EventArgs e)
-    {
-        Dispatcher.Invoke(() => EndSong(failed: false, showResults: true));
-    }
-
-    private void EndSong(bool failed, bool showResults)
-    {
-        _player.Stop();
-        _beatTimer.Stop();
-        _feedbackTimer.Stop();
-        _backgroundTimer.Stop();
-        _countdownTimer.Stop();
-        _previewTimer.Stop();
-        _resultsDisplayTimer.Stop();
-        StopArrowAnimations();
-        ClearHitResult();
-        HideCountdown();
-        _isPlaying = false;
-        StopVideoBackground();
-
-        if (failed)
-        {
-            FailureOverlay.Visibility = Visibility.Visible;
-            BackgroundImage.Opacity = 0.25;
-            FailedText.Visibility = showResults ? Visibility.Collapsed : Visibility.Visible;
-        }
-
-        if (showResults)
-        {
-            NowPlayingPanel.Visibility = Visibility.Collapsed;
-            ShowFinalResults(failed);
-            _resultsDisplayTimer.Start();
-        }
-
-        ScorePanel.Visibility = Visibility.Collapsed;
-        if (!showResults)
-        {
-            NowPlayingPanel.Visibility = Visibility.Collapsed;
-            SongCarouselPanel.Visibility = Visibility.Visible;
-            StartPreviewIfIdle();
-        }
-    }
-
-    private void ResultsDisplayTimerOnTick(object? sender, EventArgs e)
-    {
-        _resultsDisplayTimer.Stop();
-        FailureOverlay.Visibility = Visibility.Collapsed;
-        FailedText.Visibility = Visibility.Collapsed;
-        FinalScorePanel.Visibility = Visibility.Collapsed;
-        BackgroundImage.Opacity = 0.6;
-        NowPlayingPanel.Visibility = Visibility.Collapsed;
-        SongCarouselPanel.Visibility = Visibility.Visible;
-        StartPreviewIfIdle();
-    }
-
-    private void StopArrowAnimations()
-    {
-        foreach (var element in ArrowCanvas.Children.OfType<UIElement>())
-        {
-            element.BeginAnimation(Canvas.TopProperty, null);
-        }
-    }
-
-    private void ResetFailureState()
-    {
-        _failed = false;
-        FailureOverlay.Visibility = Visibility.Collapsed;
-        FailedText.Visibility = Visibility.Collapsed;
-        BackgroundImage.Opacity = 0.6;
-    }
-
-    private void StartGameCountdown()
-    {
-        _beatTimer.Stop();
-        _countdownTimer.Stop();
-        ClearActiveNotes();
-        ArrowCanvas.Children.Clear();
-        ClearHitResult();
-        _countdownValue = 5;
-        GetReadyText.Visibility = Visibility.Visible;
-        CountdownText.Visibility = Visibility.Collapsed;
-        _countdownTimer.Start();
-    }
-
-    private void CountdownTimerOnTick(object? sender, EventArgs e)
-    {
-        if (_countdownValue == 5)
-        {
-            GetReadyText.Visibility = Visibility.Collapsed;
-            CountdownText.Visibility = Visibility.Visible;
-        }
-
-        CountdownText.Text = _countdownValue.ToString();
-        _countdownValue -= 1;
-
-        if (_countdownValue < 0)
-        {
-            _countdownTimer.Stop();
-            HideCountdown();
-            StartBeatTimer();
-        }
-    }
-
-    private void HideCountdown()
-    {
-        GetReadyText.Visibility = Visibility.Collapsed;
-        CountdownText.Visibility = Visibility.Collapsed;
-    }
-
-    private void ResetSessionStats()
-    {
-        _score = 0;
-        _perfectCount = 0;
-        _goodCount = 0;
-        _poorCount = 0;
-        _totalArrowsSpawned = 0;
-        ResetPerfectStreak();
-        UpdateScoreboard();
-        FinalScorePanel.Visibility = Visibility.Collapsed;
-    }
-
-    private void SetDifficultyIndex(int index)
-    {
-        var clamped = Math.Clamp(index, 0, 2);
-        _difficultyIndex = clamped;
-        _bpm = clamped switch
-        {
-            0 => 60,
-            1 => 80,
-            _ => 100
-        };
-        UpdateBpm();
-        UpdateDifficultyListSelection();
-        if (_beatTimer.IsEnabled)
-        {
-            StartBeatTimer();
-        }
-    }
-
-    private void InitializeDifficultyList()
-    {
-        DifficultyList.ItemsSource = new[] { "Easy", "Standard", "Expert" };
-        DifficultyList.SelectedIndex = _difficultyIndex;
-    }
-
-    private void DifficultyListOnSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (DifficultyList.SelectedIndex < 0)
-        {
-            return;
-        }
-
-        SetDifficultyIndex(DifficultyList.SelectedIndex);
-    }
-
-    private void UpdateDifficultyListSelection()
-    {
-        if (DifficultyList.SelectedIndex != _difficultyIndex)
-        {
-            DifficultyList.SelectedIndex = _difficultyIndex;
-        }
-    }
-
-    private void SelectPreviousSong()
-    {
-        if (_songs.Count == 0)
-        {
-            return;
-        }
-
-        _songIndex = (_songIndex - 1 + _songs.Count) % _songs.Count;
-        SongList.SelectedIndex = _songIndex;
-    }
-
-    private void SelectNextSong()
-    {
-        if (_songs.Count == 0)
-        {
-            return;
-        }
-
-        _songIndex = (_songIndex + 1) % _songs.Count;
-        SongList.SelectedIndex = _songIndex;
-    }
-
-    private void StartPreviewIfIdle()
-    {
-        if (_isPlaying || _currentSong is null)
-        {
-            return;
-        }
-
-        StopPreview();
-        _previewPlayer.Open(new Uri(_currentSong.FilePath));
-        _previewPlayer.Position = TimeSpan.Zero;
-        _previewPlayer.Play();
-        _previewTimer.Stop();
-        _previewTimer.Start();
-    }
-
-    private void PreviewTimerOnTick(object? sender, EventArgs e)
-    {
-        StartPreviewIfIdle();
-    }
-
-    private void StopPreview()
-    {
-        _previewTimer.Stop();
-        _previewPlayer.Stop();
-        _previewPlayer.Close();
-    }
-
-    private void ShowFinalResults(bool failed)
-    {
-        var maxScore = _totalArrowsSpawned * 100;
-        var cappedScore = Math.Min(_score, maxScore);
-        var ratio = maxScore > 0 ? cappedScore / maxScore : 0d;
-        var percent = ratio * 100d;
-        var grade = failed ? "F" : GetGrade(percent);
-
-        FinalScoreText.Text = $"Score: {_score}";
-        FinalGradeText.Text = $"Grade: {grade}";
-        FinalAccuracyText.Text = $"Accuracy: {percent:0}%";
-        FinalArrowsText.Text = $"Arrows: {_totalArrowsSpawned}";
-        FinalScorePanel.Visibility = Visibility.Visible;
-    }
-
-    private static string GetGrade(double percent)
-    {
-        return percent switch
-        {
-            >= 90 => "A",
-            >= 80 => "B",
-            >= 70 => "C",
-            >= 60 => "D",
-            _ => "F"
-        };
-    }
-
-    private double GetLaneWidth()
-    {
-        if (LaneGrid.ActualWidth <= 0)
-        {
-            return 0;
-        }
-
-        return LaneGrid.ActualWidth / LaneCount;
-    }
-
-    private FrameworkElement CreateArrowShape(int lane, double size)
-    {
-        var geometry = Geometry.Parse("M 50,0 100,50 75,50 75,100 25,100 25,50 0,50 Z");
-        var path = new System.Windows.Shapes.Path
-        {
-            Data = geometry,
-            Width = size,
-            Height = size,
-            Stretch = Stretch.Fill,
-            Stroke = Brushes.White,
-            StrokeThickness = 3,
-            Fill = new LinearGradientBrush(
-                Color.FromRgb(0xB7, 0x4C, 0xFF),
-                Color.FromRgb(0x2F, 0xB7, 0xFF),
-                new Point(0, 0),
-                new Point(1, 1))
-        };
-
-        var outline = new DropShadowEffect
-        {
-            Color = Colors.Black,
-            BlurRadius = 6,
-            ShadowDepth = 0,
-            Opacity = 0.6
-        };
-        path.Effect = outline;
-
-        var angle = lane switch
-        {
-            0 => -90,
-            1 => 180,
-            2 => 0,
-            3 => 90,
-            _ => 0
-        };
-        path.RenderTransform = new RotateTransform(angle, size / 2, size / 2);
-        return path;
-    }
-
-    private sealed class ArrowNote
-    {
-        public ArrowNote(FrameworkElement element, int lane, bool isHold, Rectangle? trail)
-        {
-            Element = element;
-            Lane = lane;
-            IsHold = isHold;
-            Trail = trail;
-        }
-
-        public FrameworkElement Element { get; }
-        public int Lane { get; }
-        public bool IsHold { get; }
-        public Rectangle? Trail { get; }
-        public bool IsHolding { get; set; }
-        public double HoldStartDistance { get; set; }
+        return file;
     }
 }

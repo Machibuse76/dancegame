@@ -310,7 +310,7 @@ public partial class MainWindow
         if (action == FloorAction.Modifiers) OpenModifiers();
         else if (action == FloorAction.Scores) OpenSongScores(player: 2);
         else if (action == FloorAction.Select) ActivateSelection();
-        else if (action == FloorAction.Back) BackSelection();
+        else if (action == FloorAction.Back) BackSelection(player: 2);
         else if (action != FloorAction.None)
         {
             int lane = (int)action - (int)FloorAction.Left;
@@ -320,6 +320,7 @@ public partial class MainWindow
                 if (lane == 0) ResumeStage();
                 else if (lane == 3) ToMenu();
             }
+            else if (Results.IsVisible && Floor.OpensResultScores(action)) OpenSongScores(player: 2);
             else if (ModifiersOpen) NavigateModifiers(1, lane);
             else if (PadOptions.IsVisible) NavigateOptions(lane);
             else if (Menu.IsVisible && lane is 0 or 3) MoveChart(2, lane == 0 ? -1 : 1);
@@ -379,7 +380,7 @@ public partial class MainWindow
         if (!woke && !Attract.IsVisible && !awaitAttractNeutral && b2 && !previousSecondBack)
         {
             if (inStage && !confirmingExit) OpenExitConfirm();
-            else BackSelection();
+            else BackSelection(player: 2);
         }
         previousSecondStart = s2;
         previousSecondBack = b2;

@@ -6,6 +6,9 @@ internal static class Floor
     public const int Left = 1, Down = 2, Up = 4, Right = 8;
     private const double Hold = .68;
 
+    // Results use a direct pad choice rather than relying on WPF button focus.
+    public static bool OpensResultScores(FloorAction action) => action is FloorAction.Left or FloorAction.Down;
+
     // Taps navigate on release; holds confirm/back without also moving selection.
     internal sealed class MenuPress
     {

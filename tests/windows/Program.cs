@@ -114,6 +114,12 @@ internal static class Program
         }
         Get<Grid>("Stage").Visibility = Visibility.Collapsed;
         Get<Grid>("Results").Visibility = Visibility.Visible;
+        var failScores = Get<Button>("ResultScores");
+        Get<TextBlock>("ResultsTitle").Text = "STAGE FAILED";
+        Layout(new Size(860, 570));
+        if (failScores.ActualWidth < 130 || !failScores.Content.ToString()!.Contains("← / ↓"))
+            throw new Exception("The results screen does not show the direct pad instructions for High Scores.");
+
         foreach (bool duo in new[] { false, true })
         {
             Get<Border>("GradeCard2").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;

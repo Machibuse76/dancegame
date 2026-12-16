@@ -71,6 +71,12 @@ public partial class MainWindow
 
     private void OpenSongScores(int player = 1)
     {
+        // A deliberate step just after failure should not vanish behind the grade animation.
+        if (Results.IsVisible && ResultRevealPending)
+        {
+            if (pendingResultScoresPlayer == 0) pendingResultScoresPlayer = player;
+            return;
+        }
         if (RequireGradePrompts()) return;
         if (ModifiersOpen || selectedSong is null || SelectedChart is null || inStage || Attract.IsVisible ||
             pairing || calibrating || calibratingTiming || initialsPlayer >= 0 || ScoreOverlay.IsVisible) return;

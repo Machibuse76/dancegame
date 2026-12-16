@@ -16,7 +16,7 @@ public partial class MainWindow : Window
 {
     private const string MenuControls = "TAP ↑↓ MUSIC  /  TAP ←→ CHART  /  HOLD ↓ SCORES  /  HOLD ↑ MODS  /  HOLD → START  /  HOLD ← OPTIONS";
     private const string StageControls = "← ↓ ↑ → STEP   /   HOLD THROUGH THE TAIL   /   ESC OR HOLD ← BETWEEN NOTES TO LEAVE";
-    private const string ResultsControls = "HOLD ← HIGH SCORES  /  HOLD → NEXT  /  ENTER CONTINUE";
+    private const string ResultsControls = "TAP ← OR ↓ HIGH SCORES  /  HOLD → NEXT  /  ENTER CONTINUE";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
     private static readonly double[] Angles = [-90, 180, 0, 90];
 
@@ -872,6 +872,7 @@ public partial class MainWindow : Window
                 if (action == FloorAction.Left) ResumeStage();
                 else if (action == FloorAction.Right) ToMenu();
             }
+            else if (Results.IsVisible && Floor.OpensResultScores(action)) OpenSongScores();
             else if (ModifiersOpen) NavigateModifiers(0, lane);
             else if (PadOptions.IsVisible) NavigateOptions(lane);
             else if (Menu.IsVisible) Navigate(lane);
@@ -890,7 +891,7 @@ public partial class MainWindow : Window
         else if (Menu.IsVisible) BeginRound();
     }
 
-    private void BackSelection()
+    private void BackSelection(int player = 1)
     {
         if (ModifiersOpen) { CloseModifiers(play: false); return; }
         if (ScoreOverlay.IsVisible) { CloseScoreScreen(save: false); return; }
@@ -899,7 +900,7 @@ public partial class MainWindow : Window
         if (initialsPlayer >= 0) { EndInitials(false); return; }
         if (confirmingExit) ResumeStage();
         else if (PadOptions.IsVisible) CloseOptions();
-        else if (Results.IsVisible) OpenSongScores();
+        else if (Results.IsVisible) OpenSongScores(player);
         else if (Menu.IsVisible) OpenOptions();
     }
 
@@ -1301,7 +1302,7 @@ public partial class MainWindow : Window
         ResultsContinue.Content = unlockedExtra ? "EXTRA STAGE  ›"
             : arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
         Results.Visibility = Visibility.Visible;
-        Footer.Text = "GRADE REVEAL";
+        Footer.Text = ResultsControls;
         bool fullCombo = (!failed && result.BestCombo == result.Steps.Count) ||
             (other is { Failed: false } && other.BestCombo == other.Steps.Count);
         BeginGradeReveal(overallFailed, fullCombo, unlockedExtra);

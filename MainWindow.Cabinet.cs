@@ -14,6 +14,7 @@ public partial class MainWindow
     private MascotPose resultPose;
     private double revealStarted = -1;
     private bool revealHasLanded, resultFailed, extraEarned;
+    private int pendingResultScoresPlayer;
     private const double PromptAfter = 2.25;
 
     private bool ResultRevealPending => revealStarted >= 0 && !revealHasLanded;
@@ -75,6 +76,7 @@ public partial class MainWindow
     {
         revealStarted = interfaceClock.Elapsed.TotalSeconds;
         revealHasLanded = false;
+        pendingResultScoresPlayer = 0;
         resultFailed = failed;
         extraEarned = unlockedExtra;
         resultPose = failed ? MascotPose.Failed : fullCombo ? MascotPose.FullCombo : MascotPose.Clear;
@@ -105,6 +107,12 @@ public partial class MainWindow
             Footer.Text = ResultsControls;
             cabinetSounds.Play(extraEarned ? CabinetCue.Extra : resultFailed ? CabinetCue.Fail : CabinetCue.Clear);
             announcer.Play(callouts.Result(resultFailed));
+            if (pendingResultScoresPlayer != 0)
+            {
+                int player = pendingResultScoresPlayer;
+                pendingResultScoresPlayer = 0;
+                OpenSongScores(player);
+            }
         }
         double s1 = SystemParameters.ClientAreaAnimation ? CabinetShow.Punch(hit, .53) : 1;
         double s2 = SystemParameters.ClientAreaAnimation ? CabinetShow.Punch(hit - .10, .53) : 1;

@@ -481,7 +481,8 @@
               </StackPanel>
             </Grid>
             <StackPanel x:Name="ResultControls" Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button Content="HIGH SCORES" Margin="0,0,8,0" Click="OnSongScoresClick"/>
+              <Button x:Name="ResultScores" Content="← / ↓  HIGH SCORES" Margin="0,0,8,0" Click="OnSongScoresClick"
+                      AutomationProperties.Name="High scores (tap Left or Down)"/>
               <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" Click="OnBackClick"/>
             </StackPanel>
           </StackPanel>

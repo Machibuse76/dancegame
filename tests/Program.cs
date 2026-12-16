@@ -781,4 +781,18 @@ Test("hold down opens scores without also changing song, preserving normal taps 
     Check(quickRelease.Update(0, .72, true) == FloorAction.Scores);
 });
 
+Test("a fresh left or down tap selects High Scores on results without a hold", () =>
+{
+    foreach (int mask in new[] { Floor.Left, Floor.Down })
+    {
+        var pad = new Floor.MenuPress();
+        pad.Reset(mask); // The player's foot may still be down when a stage fails.
+        Check(pad.Update(mask, 0) == FloorAction.None);
+        Check(pad.Update(0, .2) == FloorAction.None);
+        Check(pad.Update(mask, 1) == FloorAction.None);
+        Check(Floor.OpensResultScores(pad.Update(0, 1.12)));
+    }
+    Check(!Floor.OpensResultScores(FloorAction.Up) && !Floor.OpensResultScores(FloorAction.Select));
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

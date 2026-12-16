@@ -30,7 +30,27 @@ public partial class MainWindow : Window
     private readonly Stopwatch preRoll = new();
     private readonly HashSet<Key> keys = new();
     private readonly bool[] keyLane = new bool[4], padLane = new bool[4];
-    private readonly Dictionary<PlayStep, (System.Windows.Shapes.Path Head, Rectangle? Tail)> visible = new();
+    private readonly Dictionary<PlayStep, NoteVisual> visible = new();
+    private readonly List<PlayStep> retired = new();
+    private LaneLayout lanes;
+    private readonly Streak streak = new();
+    private readonly ScrollClock scrollClock = new();
+    private double streakCueStart = -1;
+    private bool streakEffects = true;
+    private static readonly string[] StreakNames = ["", "IGNITION", "OVERDRIVE", "FEVER", "MAXIMUM"];
+    private static readonly Brush[] StreakColors =
+        [Brushes.White, Brushes.Aqua, Brushes.GreenYellow, Brushes.Orange, Brushes.HotPink];
+    private static readonly DropShadowEffect ReceptorShadow = MakeReceptorShadow();
+
+    private sealed class NoteVisual
+    {
+        public required System.Windows.Shapes.Path Head { get; init; }
+        public RotateTransform Rotation { get; } = new();
+        public TranslateTransform Motion { get; } = new();
+        public Rectangle? Tail { get; init; }
+        public TranslateTransform TailMotion { get; } = new();
+        public ScaleTransform TailScale { get; } = new(1, 0);
+    }
     private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
     private readonly bool[] receptorLit = new bool[4];
     private readonly double[] lightUntil = new double[4];
@@ -85,7 +105,12 @@ public partial class MainWindow : Window
             if (DifficultyList.SelectedItem is { } selected) DifficultyList.ScrollIntoView(selected);
             RefreshTrackDetails();
         };
-        Field.SizeChanged += (_, _) => PlaceReceptors();
+        Field.SizeChanged += (_, e) => ResizePlayfield(e.NewSize);
+        Stage.SizeChanged += (_, e) =>
+        {
+            BackdropFrame.Width = e.NewSize.Width;
+            BackdropFrame.Height = e.NewSize.Height;
+        };
         player.MediaOpened += (_, _) => PrepareRound();
         player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
         player.MediaEnded += (_, _) => FinishRound();
@@ -249,6 +274,8 @@ public partial class MainWindow : Window
         confirmingExit = exitCandidate = false;
         videoFailed = false;
         started = false;
+        scrollClock.Reset();
+        ClearStreak();
         preRoll.Reset();
         inStage = true;
         nextVisible = 0;
@@ -273,7 +300,7 @@ public partial class MainWindow : Window
         Groove.Foreground = Brushes.GreenYellow;
         Backdrop.Source = ReadImage(selectedSong.ImagePath);
         player.Open(new Uri(selectedSong.FilePath));
-        PlaceReceptors();
+        ResizePlayfield(Field.RenderSize);
     }
 
     private void PrepareRound()
@@ -300,6 +327,7 @@ public partial class MainWindow : Window
         {
             Countdown.Text = "";
             started = true;
+            scrollClock.Reset();
             player.Play();
             if (selectedSong?.VideoPath is { } video)
             {
@@ -325,7 +353,9 @@ public partial class MainWindow : Window
             TrackProgress.Value = Math.Clamp(now / duration, 0, 1);
             CycleBackdrop(now);
         }
-        DrawNotes(now);
+        double visualTime = started ? scrollClock.Advance(now, interfaceClock.Elapsed.TotalSeconds) : now;
+        DrawNotes(visualTime);
+        DrawStreak(interfaceClock.Elapsed.TotalSeconds);
     }
 
     private double Clock() => started ? player.Position.TotalSeconds : preRoll.Elapsed.TotalSeconds - 3;
@@ -340,6 +370,7 @@ public partial class MainWindow : Window
             Judge.Good => Brushes.LightSkyBlue, _ => Brushes.HotPink
         };
         Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
+        UpdateStreak(round.Combo);
         Score.Text = round.Score.ToString("0000000");
         Groove.Value = round.Life;
         GrooveValue.Text = $"{round.Life:P0}";
@@ -347,52 +378,103 @@ public partial class MainWindow : Window
         feedbackUntil = Clock() + .65;
     }
 
+    private void UpdateStreak(int combo)
+    {
+        bool milestone = streak.Update(combo);
+        StreakValue.Text = streak.Count.ToString();
+        StreakValue.Foreground = StreakColors[streak.Tier];
+        StreakStatus.Text = streak.Next is int next
+            ? (streak.Tier == 0 ? $"NEXT {next}" : $"{StreakNames[streak.Tier]} / {next}")
+            : StreakNames[streak.Tier];
+        if (streak.Tier == 0)
+        {
+            streakCueStart = -1;
+            StreakRail.Opacity = StreakBanner.Opacity = 0;
+        }
+        else if (milestone)
+        {
+            streakCueStart = interfaceClock.Elapsed.TotalSeconds;
+            StreakFlash.Text = $"{streak.Milestone} STREAK  /  {StreakNames[streak.Tier]}";
+            StreakFlash.Foreground = StreakBanner.BorderBrush = StreakRail.BorderBrush = StreakColors[streak.Tier];
+        }
+    }
+
+    private void DrawStreak(double wall)
+    {
+        if (!streakEffects || streak.Tier == 0)
+        {
+            StreakRail.Opacity = StreakBanner.Opacity = 0;
+            return;
+        }
+        double elapsed = Math.Max(0, wall - streakCueStart);
+        // A single eased highlight, not a repeating flash or a stage transform.
+        double fade = Math.Clamp(1 - elapsed / 1.05, 0, 1);
+        StreakRail.Opacity = .34 + streak.Tier * .09 + .24 * fade * fade;
+        StreakBanner.Opacity = Math.Min(1, Math.Clamp((1.1 - elapsed) / .35, 0, 1));
+    }
+
+    private void ClearStreak()
+    {
+        UpdateStreak(0);
+        StreakFlash.Text = "";
+    }
+
     private void DrawNotes(double now)
     {
-        if (round is null || Notes.ActualWidth <= 0 || Notes.ActualHeight <= 80) return;
+        if (round is null || !lanes.Ready) return;
         while (nextVisible < round.Steps.Count && round.Steps[nextVisible].Note.Time <= now + approach)
         {
             var step = round.Steps[nextVisible++];
             if (step.State == StepState.Done) continue;
             var head = NewArrow(step.Note.Lane, receptor: false);
-            Rectangle? tail = null;
-            if (step.Note.Tail is not null)
+            Rectangle? tail = step.Note.Tail is null ? null : new Rectangle
             {
-                tail = new Rectangle { RadiusX = 7, RadiusY = 7, Fill = new SolidColorBrush(LaneColors[step.Note.Lane]) { Opacity = .63 } };
+                Height = 1,
+                Fill = new SolidColorBrush(LaneColors[step.Note.Lane]) { Opacity = .70 }
+            };
+            var visual = new NoteVisual { Head = head, Tail = tail };
+            head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
+            if (tail is not null)
+            {
+                tail.RenderTransform = new TransformGroup { Children = { visual.TailScale, visual.TailMotion } };
                 Notes.Children.Add(tail);
             }
             Notes.Children.Add(head);
-            visible.Add(step, (head, tail));
+            visible.Add(step, visual);
+            SizeNote(step.Note.Lane, visual);
         }
-        double size = SizeFor(Notes.ActualWidth);
-        double line = LineY(Notes.ActualHeight);
-        double speed = (Notes.ActualHeight - line + size / 2) / approach;
-        foreach (var (s, visual) in visible.ToArray())
+
+        retired.Clear();
+        double line = lanes.Target;
+        double size = lanes.ArrowSize;
+        foreach (var (s, visual) in visible)
         {
             if (s.State == StepState.Done)
             {
                 Notes.Children.Remove(visual.Head);
                 if (visual.Tail is not null) Notes.Children.Remove(visual.Tail);
-                visible.Remove(s);
+                retired.Add(s);
                 continue;
             }
-            double center = s.State == StepState.Holding ? line : line + (s.Note.Time - now) * speed;
-            double x = LaneCenter(s.Note.Lane, Notes.ActualWidth);
-            Place(visual.Head, s.Note.Lane, x, center, size);
-            if (visual.Tail is { } tail && s.Note.Tail is { } end)
+            double center = s.State == StepState.Holding ? line : lanes.NoteCenter(s.Note.Time - now, approach);
+            // Per-frame motion only changes render transforms; no layout invalidation.
+            visual.Motion.Y = center - size / 2;
+            if (visual.Tail is not null && s.Note.Tail is { } end)
             {
-                tail.Width = size * .34;
-                double bottom = Math.Min(Notes.ActualHeight + size, line + (end - now) * speed);
-                tail.Height = Math.Max(0, bottom - center);
-                Canvas.SetLeft(tail, x - tail.Width / 2);
-                Canvas.SetTop(tail, center);
+                double bottom = Math.Min(lanes.Height + size, lanes.NoteCenter(end - now, approach));
+                visual.TailScale.ScaleY = Math.Max(0, bottom - center);
+                visual.TailMotion.Y = center;
             }
         }
+        foreach (var step in retired) visible.Remove(step);
     }
 
-    private static double SizeFor(double width) => Math.Clamp(width / 4 - 18, 25, 100);
-    private static double LineY(double height) => Math.Clamp(height * .14, 54, 96);
-    private static double LaneCenter(int lane, double width) => (lane + .5) * width / 4;
+    private static DropShadowEffect MakeReceptorShadow()
+    {
+        var effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 9, ShadowDepth = 1, Opacity = .9 };
+        effect.Freeze();
+        return effect;
+    }
 
     private static System.Windows.Shapes.Path NewArrow(int lane, bool receptor)
     {
@@ -401,30 +483,42 @@ public partial class MainWindow : Window
         {
             Data = Arrow, Stretch = Stretch.Fill,
             Stroke = new SolidColorBrush(receptor ? color : Color.FromRgb(15, 16, 39)), StrokeThickness = receptor ? 3 : 2.8,
-            Fill = receptor ? new SolidColorBrush(Color.FromArgb(210, 10, 18, 39))
-                : new LinearGradientBrush(Colors.White, color, 72),
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 9, ShadowDepth = 1, Opacity = .9 }
+            Fill = receptor ? ReceptorFill : new LinearGradientBrush(Colors.White, color, 72),
+            Effect = receptor ? ReceptorShadow : null
         };
     }
 
-    private static void Place(System.Windows.Shapes.Path p, int lane, double x, double y, double size)
+    private void SizeNote(int lane, NoteVisual visual)
     {
-        if (p.Width != size)
+        double x = lanes.Center(lane);
+        double size = lanes.ArrowSize;
+        visual.Head.Width = visual.Head.Height = size;
+        visual.Rotation.Angle = Angles[lane];
+        visual.Rotation.CenterX = visual.Rotation.CenterY = size / 2;
+        Canvas.SetLeft(visual.Head, x - size / 2);
+        if (visual.Tail is { } tail)
         {
-            p.Width = p.Height = size;
-            p.RenderTransform = new RotateTransform(Angles[lane], size / 2, size / 2);
+            tail.Width = size * .34;
+            Canvas.SetLeft(tail, x - tail.Width / 2);
         }
-        Canvas.SetLeft(p, x - size / 2);
-        Canvas.SetTop(p, y - size / 2);
     }
 
-    private void PlaceReceptors()
+    private void ResizePlayfield(Size viewport)
     {
-        double line = LineY(Receptors.ActualHeight);
+        lanes = new LaneLayout(viewport.Width, viewport.Height);
+        if (!lanes.Ready) return;
+        double size = lanes.ArrowSize;
         for (int i = 0; i < 4; i++)
-            Place(targets[i], i, LaneCenter(i, Receptors.ActualWidth), line, SizeFor(Receptors.ActualWidth));
-        TargetLine.Width = Receptors.ActualWidth;
-        Canvas.SetTop(TargetLine, line + SizeFor(Receptors.ActualWidth) * .52);
+        {
+            var target = targets[i];
+            target.Width = target.Height = size;
+            target.RenderTransform = new RotateTransform(Angles[i], size / 2, size / 2);
+            Canvas.SetLeft(target, lanes.Center(i) - size / 2);
+            Canvas.SetTop(target, lanes.Target - size / 2);
+        }
+        TargetLine.Width = lanes.Width;
+        Canvas.SetTop(TargetLine, lanes.Target + size * .52);
+        foreach (var (step, visual) in visible) SizeNote(step.Note.Lane, visual);
     }
 
     private void LightReceptors()
@@ -675,6 +769,7 @@ public partial class MainWindow : Window
         Countdown.Text = "";
         if (started)
         {
+            scrollClock.Reset();
             player.Play();
             if (BackdropVideo.IsVisible) BackdropVideo.Play();
         }
@@ -708,6 +803,7 @@ public partial class MainWindow : Window
             tuning ? $"Practice BPM   •   {settings.Bpm:0.##}" : "Practice BPM   •   select an uncharted song",
             tuning ? $"First beat   •   {settings.FirstBeatSeconds:0.000} s" : "First beat   •   select an uncharted song",
             fullScreen ? "Switch to windowed" : "Switch to fullscreen",
+            $"Streak effects   •   {(streakEffects ? "ON" : "OFF")}",
             "Exit game"
         };
         PadOptionList.SelectedIndex = row;
@@ -728,6 +824,7 @@ public partial class MainWindow : Window
             videoLevel = Math.Clamp(videoLevel + delta, 0, 2);
             ApplyVideoLevel();
         }
+        if (row == 6) streakEffects = delta > 0;
         if (practice && selectedSong?.IsDemo == false)
         {
             if (row == 3) settings.Bpm = Math.Clamp(settings.Bpm + delta, 40, 300);
@@ -746,7 +843,8 @@ public partial class MainWindow : Window
             case 1: OpenCalibration(null, automaticStart: false); break;
             case 2: videoLevel = (videoLevel + 1) % 3; ApplyVideoLevel(); UpdateOptions(2); break;
             case 5: ToggleWindow(); UpdateOptions(5); break;
-            case 6: Close(); break;
+            case 6: streakEffects = !streakEffects; UpdateOptions(6); break;
+            case 7: Close(); break;
         }
     }
 
@@ -917,6 +1015,8 @@ public partial class MainWindow : Window
         BackdropVideo.Visibility = Visibility.Collapsed;
         Notes.Children.Clear();
         visible.Clear();
+        retired.Clear();
+        ClearStreak();
         Stage.Visibility = Visibility.Collapsed;
     }
 

@@ -183,4 +183,55 @@ Test("a keyboard tap shorter than a video frame navigates once", () =>
     menu.Reset(Floor.Left); // options opened while the key was still down
     Check(menu.Update(0, 2.810) == FloorAction.None);
 });
-Console.WriteLine($"{passed} timing, scoring and pad-control tests passed.");
+Test("lane layout aligns each scroll path and hold with the same stationary target", () =>
+{
+    var lane = new LaneLayout(916, 632);
+    Check(lane.Ready);
+    Near(lane.Center(0), 114.5);
+    Near(lane.Center(3), 801.5);
+    Near(lane.NoteCenter(0, 1.55), lane.Target);
+    Near(lane.NoteCenter(0, 2.1), lane.Target);
+    Near(lane.NoteCenter(1.55, 1.55), lane.Height + lane.ArrowSize / 2);
+    Near(lane.NoteCenter(.6, 1.55) - lane.NoteCenter(.2, 1.55), .4 * lane.Speed(1.55));
+    Check(!new LaneLayout(916, 0).Ready);
+});
+Test("visual clock advances between coarse samples and never jumps backward", () =>
+{
+    var clock = new ScrollClock();
+    Near(clock.Advance(5, 0), 5);
+    Check(clock.Advance(5, .016) > 5);
+    double previous = clock.Advance(5.03, .032);
+    Check(clock.Advance(5.025, .048) >= previous);
+    previous = clock.Advance(5.06, .064);
+    Check(clock.Advance(5.04, .080) >= previous);
+    for (int i = 6; i < 90; i++) clock.Advance(5.06, i * .016);
+    Near(clock.Time, 5.10);
+    clock.Reset();
+    Near(clock.Advance(1, 2), 1);
+});
+Test("streak milestones trigger once per reached tier and miss resets the display", () =>
+{
+    var streak = new Streak();
+    Check(!streak.Update(9) && streak.Tier == 0 && streak.Next == 10);
+    Check(streak.Update(10) && streak.Tier == 1 && streak.Milestone == 10 && streak.Next == 25);
+    Check(!streak.Update(11) && streak.Count == 11);
+    Check(streak.Update(25) && streak.Tier == 2);
+    Check(streak.Update(50) && streak.Tier == 3);
+    Check(streak.Update(100) && streak.Tier == 4 && streak.Next is null);
+    Check(!streak.Update(101) && streak.Milestone == 100);
+    Check(!streak.Update(0) && streak.Tier == 0 && streak.Next == 10);
+    Check(streak.Update(10));
+});
+Test("streak display uses judged steps, breaks on misses, and leaves the score alone", () =>
+{
+    var round = new Round(Enumerable.Range(1, 12).Select(i => new Step(0, i)));
+    var streak = new Streak();
+    int milestones = 0;
+    round.Judged += (_, _) => { if (streak.Update(round.Combo)) milestones++; };
+    for (int i = 1; i <= 10; i++) Check(round.Press(0, i));
+    Check(milestones == 1 && streak.Count == 10);
+    Check(round.Score == 833333);
+    round.Advance(11.3);
+    Check(streak.Count == 0 && round.BestCombo == 10 && round.Score == 833333);
+});
+Console.WriteLine($"{passed} timing, scoring, pad-control and presentation tests passed.");

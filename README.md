@@ -9,6 +9,10 @@ A Windows WPF, single-player four-panel rhythm game. The arcade skin and timing 
 3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
+Hits build your streak. The rails light up and a short banner appears at **10, 25, 50, and 100**. A miss clears the effect and starts the streak over. Toggle **Streak effects** in Cabinet Options to keep the counter without the light or pop-up. The effects don't change scoring.
+
+For a visual smoke test on Windows, play a track with a looping MP4 (and one that cycles images), cross a streak threshold, then miss. The video may change, but the lane boundaries and receptors should stay put. Turning streak effects off shouldn't change the track, note positions, or scoring.
+
 ## Play with a USB dance pad
 
 The four panels can operate the whole game without separate Start/Back buttons:

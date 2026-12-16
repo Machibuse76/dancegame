@@ -1,4 +1,4 @@
-# PAC Dancegame · Arcade Mix
+# Four-panel rhythm game
 
 A Windows WPF, single-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled.
 
@@ -24,7 +24,7 @@ Hold ← on track select to find **Map USB pad panels**, **Background visibility
 
 Keyboard-emulating pads can send the arrow keys. XInput pads use D-pad or X/A/Y/B and their optional Start/Back buttons. Generic USB devices are supported when Windows exposes the pad as a game controller through WinMM; POV hats, X/Y axes and independent buttons are read. A single axis/hat cannot report opposing directions at once; for opposite-panel jumps choose the pad's independent-button mode if it has one. Only one chart is played at a time.
 
-Keyboard alternatives: arrow keys or WASD, Enter/Space for Start/Select, Escape for Back, F11 for fullscreen, Q to quit.
+For keyboard testing, tap the arrow keys to browse and select a chart, then press Enter to start and play with ← ↓ ↑ →. WASD mirrors the four lanes. Long left/right holds simulate the corresponding pad actions. Escape goes back, F11 toggles fullscreen, and Q quits. Tapping a key again requires releasing it first; Windows key-repeat is intentionally ignored during play.
 
 ## Existing songs and charts
 

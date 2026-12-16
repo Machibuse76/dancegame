@@ -1,31 +1,61 @@
 <Window x:Class="PacDancegameDemo.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="PAC Dancegame • Arcade Mix" Width="1280" Height="760" MinWidth="820" MinHeight="560"
-    Background="#080A17" Foreground="#F5F5FF" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen"
+    Title="Rhythm Game" Width="1280" Height="760" MinWidth="860" MinHeight="570"
+    Background="#080A17" Foreground="#F5F5FF" FontFamily="Bahnschrift, Segoe UI" WindowStartupLocation="CenterScreen"
     WindowStyle="None" WindowState="Maximized"
     PreviewKeyDown="OnKeyDown" PreviewKeyUp="OnKeyUp">
   <Window.Resources>
     <LinearGradientBrush x:Key="Cabinet" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#19254B" Offset="0"/><GradientStop Color="#0A1028" Offset=".50"/>
-      <GradientStop Color="#2D1242" Offset="1"/>
+      <GradientStop Color="#1A2262" Offset="0"/><GradientStop Color="#0B1024" Offset=".50"/>
+      <GradientStop Color="#3D153F" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Stripe" StartPoint="0,0" EndPoint="1,0">
       <GradientStop Color="#4DE8FF" Offset="0"/><GradientStop Color="#846AFF" Offset=".43"/>
       <GradientStop Color="#FB4AC6" Offset="1"/>
     </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Steel" StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#566A95" Offset="0"/><GradientStop Color="#202D58" Offset=".07"/>
+      <GradientStop Color="#131C3A" Offset=".50"/><GradientStop Color="#10152D" Offset=".53"/>
+      <GradientStop Color="#1E2443" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="StartPlate" StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#FAF8BC" Offset="0"/><GradientStop Color="#D8FE67" Offset=".36"/>
+      <GradientStop Color="#A3E137" Offset=".51"/><GradientStop Color="#78BF26" Offset="1"/>
+    </LinearGradientBrush>
+    <DrawingBrush x:Key="CabinetGrid" TileMode="Tile" Viewport="0,0,26,26" ViewportUnits="Absolute"
+                  Viewbox="0,0,26,26" ViewboxUnits="Absolute" Stretch="None">
+      <DrawingBrush.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#01000000" Geometry="M 0,0 H 26 V 26 H 0 Z"/>
+          <GeometryDrawing Brush="#14A3BCFD" Geometry="M 0,0 H 26 V 1 H 1 V 26 H 0 Z"/>
+        </DrawingGroup>
+      </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <Geometry x:Key="PanelArrow">M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z</Geometry>
+    <Style x:Key="MarqueeArrow" TargetType="Path">
+      <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/>
+      <Setter Property="Stretch" Value="Fill"/><Setter Property="RenderTransformOrigin" Value=".5,.5"/>
+      <Setter Property="Margin" Value="5,0"/><Setter Property="Stroke" Value="White"/>
+      <Setter Property="StrokeThickness" Value="1.2"/><Setter Property="Data" Value="{StaticResource PanelArrow}"/>
+    </Style>
+    <Style x:Key="DataBadge" TargetType="Border">
+      <Setter Property="Background" Value="#DB101932"/><Setter Property="BorderBrush" Value="#5E719F"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="9,7"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
     <DropShadowEffect x:Key="PanelShadow" Color="#080817" BlurRadius="7" ShadowDepth="1" Opacity=".95"/>
     <Style TargetType="Button">
-      <Setter Property="Background" Value="#B3F6FF"/><Setter Property="Foreground" Value="#0C1530"/>
+      <Setter Property="Background" Value="{StaticResource StartPlate}"/><Setter Property="Foreground" Value="#0C1530"/>
       <Setter Property="FontWeight" Value="Bold"/><Setter Property="Padding" Value="16,8"/>
-      <Setter Property="BorderThickness" Value="0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#E4FF94"/><Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="#9EABD7"/>
     </Style>
     <Style TargetType="ListBox">
-      <Setter Property="Background" Value="#111733"/><Setter Property="Foreground" Value="#E7EBFF"/>
+      <Setter Property="Background" Value="#BD0A122B"/><Setter Property="Foreground" Value="#E7EBFF"/>
       <Setter Property="BorderBrush" Value="#35436A"/><Setter Property="BorderThickness" Value="1"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="4"/>
     </Style>
@@ -42,8 +72,8 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#252E53"/></Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="Tile" Property="Background" Value="#284A6B"/>
-                <Setter TargetName="Tile" Property="BorderBrush" Value="#60ECFF"/>
+                <Setter TargetName="Tile" Property="Background" Value="#3053A2"/>
+                <Setter TargetName="Tile" Property="BorderBrush" Value="#CFFF4E"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -54,31 +84,43 @@
   </Window.Resources>
 
   <Grid Background="{StaticResource Cabinet}">
-    <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="42"/></Grid.RowDefinitions>
-    <Border Background="#D9080B1F" BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,3">
-      <Grid Margin="24,0">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="PAC" FontSize="34" FontWeight="Black" Foreground="#6BEAFF" FontStyle="Italic"/>
-          <TextBlock Text=" DANCEGAME" FontSize="34" FontWeight="Black" FontStyle="Italic"/>
-          <Border Background="#C52382" CornerRadius="3" Margin="16,0,0,0" Padding="10,5" VerticalAlignment="Center">
-            <TextBlock Text="ARCADE MIX" FontSize="12" FontWeight="Black"/>
-          </Border>
+    <Grid.RowDefinitions><RowDefinition Height="98"/><RowDefinition/><RowDefinition Height="48"/></Grid.RowDefinitions>
+    <Rectangle Grid.RowSpan="3" Fill="{StaticResource CabinetGrid}" IsHitTestVisible="False"/>
+    <Border Margin="14,9,14,0" Background="{StaticResource Steel}" BorderBrush="{StaticResource Stripe}" BorderThickness="2" CornerRadius="9">
+      <Grid Margin="19,5">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+          <Path Style="{StaticResource MarqueeArrow}" Fill="#38B8F8"><Path.RenderTransform><RotateTransform Angle="-90"/></Path.RenderTransform></Path>
+          <Path Style="{StaticResource MarqueeArrow}" Fill="#5C75FB"><Path.RenderTransform><RotateTransform Angle="180"/></Path.RenderTransform></Path>
+          <Path Style="{StaticResource MarqueeArrow}" Fill="#C54EFF"/>
+          <Path Style="{StaticResource MarqueeArrow}" Fill="#F54795"><Path.RenderTransform><RotateTransform Angle="90"/></Path.RenderTransform></Path>
         </StackPanel>
-        <TextBlock Text="4-PANEL  /  PAD READY" HorizontalAlignment="Right" VerticalAlignment="Center"
-                   Style="{StaticResource Caption}" Foreground="#C9D3FE"/>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock x:Name="ScreenTitle" Text="SELECT MUSIC" FontSize="38" FontWeight="Black"
+                     FontStyle="Italic" TextAlignment="Center" Foreground="#F3F6FF" Effect="{StaticResource PanelShadow}"/>
+          <TextBlock x:Name="ScreenSub" Text="SINGLE PLAY   /   4 PANEL" MaxWidth="420" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" TextAlignment="Center" Foreground="#CBFF6E"/>
+        </StackPanel>
+        <Border Style="{StaticResource DataBadge}" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="#A1CE4B">
+          <TextBlock x:Name="ModeBadge" Text="FREE PLAY" Style="{StaticResource Caption}" Foreground="#D8FF85"/>
+        </Border>
       </Grid>
     </Border>
 
-    <Grid Grid.Row="1" Margin="28,16" x:Name="Menu">
+    <Grid Grid.Row="1" Margin="28,15" x:Name="Menu" MaxWidth="1390">
       <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="6*"/></Grid.ColumnDefinitions>
-      <Border BorderBrush="#504EC0" BorderThickness="1" CornerRadius="9" Background="#DC10142D" Padding="16" Margin="0,0,18,0">
+      <Border BorderBrush="#8D70E7" BorderThickness="2" CornerRadius="9" Background="{StaticResource Steel}" Padding="16" Margin="0,0,18,0">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <TextBlock Text="01   /   SELECT TRACK" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
           <Border Grid.Row="1" ClipToBounds="True" Background="#17284C" CornerRadius="6">
             <Grid>
-              <TextBlock Text="‹   ↓   ↑   ›" Foreground="#88B6FF" FontSize="43" FontWeight="Black"
-                         VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <Rectangle Fill="{StaticResource CabinetGrid}"/>
+              <Rectangle Fill="{StaticResource Stripe}" Opacity=".23"/>
+              <Viewbox Width="250" MaxHeight="123" Margin="15" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                  <TextBlock Text="← ↓ ↑ →" FontWeight="Black" FontSize="46" Foreground="#C2E8FF" TextAlignment="Center"/>
+                  <TextBlock Text="4 PANEL  /  SINGLE" TextAlignment="Center" Foreground="#E2FFAF" FontSize="16"/>
+                </StackPanel>
+              </Viewbox>
               <Image x:Name="Cover" Stretch="Uniform"/>
             </Grid>
           </Border>
@@ -90,18 +132,26 @@
       </Border>
       <Grid Grid.Column="1">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock Text="TRACK SELECT" FontSize="32" FontWeight="Black" FontStyle="Italic" Margin="0,0,0,8"/>
+        <Border BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,2" Background="{StaticResource Steel}" Margin="0,0,0,5" Padding="14,7">
+          <DockPanel>
+            <TextBlock x:Name="TrackIndex" DockPanel.Dock="Right" Text="01 / 01" Foreground="#D5FF83" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+            <TextBlock Text="MUSIC LIST" FontSize="23" FontWeight="Black" FontStyle="Italic"/>
+          </DockPanel>
+        </Border>
         <ListBox Grid.Row="1" x:Name="SongList" DisplayMemberPath="Name" AutomationProperties.Name="Track select"/>
         <StackPanel Grid.Row="2" Margin="0,13,0,13">
           <TextBlock Text="02   /   SELECT CHART" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-          <ComboBox x:Name="DifficultyList" DisplayMemberPath="Label" FontSize="17" Padding="9,5"
-                    Focusable="False" AutomationProperties.Name="Difficulty"/>
+          <ListBox x:Name="DifficultyList" DisplayMemberPath="Label" AutomationProperties.Name="Difficulty"
+                   MinHeight="42" MaxHeight="70" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          </ListBox>
         </StackPanel>
         <Grid Grid.Row="3">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBlock x:Name="MenuHint" VerticalAlignment="Center" Style="{StaticResource Caption}"
                      TextWrapping="Wrap" Margin="0,0,12,0"/>
-          <Button Grid.Column="1" x:Name="StartButton" Content="START  ›" FontSize="18" Click="OnStartClick"/>
+          <Button Grid.Column="1" x:Name="StartButton" Content="START  ▶" FontSize="22" Click="OnStartClick"/>
         </Grid>
       </Grid>
     </Grid>
@@ -110,16 +160,27 @@
       <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity=".72" />
       <MediaElement x:Name="BackdropVideo" Stretch="UniformToFill" IsMuted="True"
                     LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity=".78" Visibility="Collapsed"/>
-      <Grid Margin="22,10">
+      <Grid Margin="18,7">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="108"/><ColumnDefinition Width="7*" MaxWidth="920"/><ColumnDefinition Width="*" MinWidth="104"/></Grid.ColumnDefinitions>
-        <StackPanel Margin="0,20,12,0">
-          <TextBlock Text="NOW PLAYING" Style="{StaticResource Caption}"/>
-          <TextBlock Effect="{StaticResource PanelShadow}" x:Name="PlayingTitle" TextWrapping="Wrap" FontSize="19" FontWeight="Bold" Margin="0,6,0,12"/>
-          <TextBlock x:Name="PlayingChart" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
-          <TextBlock Text="GROOVE" Style="{StaticResource Caption}" Margin="0,24,0,6"/>
-          <ProgressBar x:Name="Groove" Minimum="0" Maximum="1" Height="14" Background="#19223F" Foreground="#53F4C1"/>
+        <StackPanel Margin="0,12,10,0">
+          <Border Style="{StaticResource DataBadge}" BorderBrush="#8ACAF5">
+            <StackPanel>
+              <TextBlock Text="PLAYER 01" Style="{StaticResource Caption}" Foreground="#70E8FF"/>
+              <TextBlock x:Name="PlayingTitle" TextWrapping="Wrap" FontSize="19" FontWeight="Bold" Margin="0,5,0,6"/>
+              <TextBlock x:Name="PlayingChart" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource DataBadge}" Margin="0,8,0,0">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock x:Name="GrooveValue" Text="65%" Style="{StaticResource Caption}" Foreground="#D2FF64" DockPanel.Dock="Right"/>
+                <TextBlock Text="GROOVE" Style="{StaticResource Caption}"/>
+              </DockPanel>
+              <ProgressBar x:Name="Groove" Minimum="0" Maximum="1" Height="15" Margin="0,7,0,0" Background="#28355F" Foreground="#C5FF57"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
-        <Border Grid.Column="1" x:Name="FieldContrast" Background="#48070918" BorderBrush="{StaticResource Stripe}" BorderThickness="2" CornerRadius="8">
+        <Border Grid.Column="1" x:Name="FieldContrast" Background="#48070918" BorderBrush="{StaticResource Stripe}" BorderThickness="3,1,3,1" CornerRadius="6">
           <Grid x:Name="Field" ClipToBounds="True">
             <UniformGrid Columns="4">
               <Border Background="#161AF6FF" BorderBrush="#355184" BorderThickness="0,0,1,0"/>
@@ -127,30 +188,44 @@
               <Border Background="#14281770" BorderBrush="#355184" BorderThickness="0,0,1,0"/>
               <Border Background="#15EC2EAE"/>
             </UniformGrid>
+            <Canvas x:Name="TargetBeam" IsHitTestVisible="False"><Rectangle x:Name="TargetLine" Height="2" Fill="{StaticResource Stripe}" Opacity=".72"/></Canvas>
             <Canvas x:Name="Notes" ClipToBounds="True" IsHitTestVisible="False"/>
             <Canvas x:Name="Receptors" IsHitTestVisible="False"/>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-              <TextBlock x:Name="Countdown" Foreground="#E8FBFF" FontSize="61" FontWeight="Black" HorizontalAlignment="Center"/>
-              <TextBlock x:Name="Feedback" FontSize="37" FontWeight="Black" FontStyle="Italic" HorizontalAlignment="Center"/>
-              <TextBlock x:Name="Combo" FontSize="27" FontWeight="Black" Foreground="#EDF5FF" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="Countdown" Foreground="#E8FBFF" FontSize="61" FontWeight="Black" FontStyle="Italic"
+                         Effect="{StaticResource PanelShadow}" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="Feedback" FontSize="44" FontWeight="Black" FontStyle="Italic"
+                         Effect="{StaticResource PanelShadow}" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="Combo" FontSize="30" FontWeight="Black" Foreground="#EDF5FF"
+                         Effect="{StaticResource PanelShadow}" HorizontalAlignment="Center"/>
             </StackPanel>
           </Grid>
         </Border>
-        <StackPanel Grid.Column="2" Margin="12,20,0,0" HorizontalAlignment="Right">
-          <TextBlock Text="SCORE" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
-          <TextBlock Effect="{StaticResource PanelShadow}" x:Name="Score" FontSize="27" FontWeight="Black" HorizontalAlignment="Right"/>
-          <TextBlock Text="TRACK" Style="{StaticResource Caption}" Margin="0,20,0,6" HorizontalAlignment="Right"/>
-          <ProgressBar x:Name="TrackProgress" Minimum="0" Maximum="1" Height="6" Background="#19223F" Foreground="#EC69D7"/>
+        <StackPanel Grid.Column="2" Margin="10,12,0,0">
+          <Border Style="{StaticResource DataBadge}" BorderBrush="#EE8ECF">
+            <StackPanel>
+              <TextBlock Text="SCORE" Style="{StaticResource Caption}" Foreground="#FDA9DE" HorizontalAlignment="Right"/>
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="0,3,0,0">
+                <TextBlock x:Name="Score" FontFamily="Consolas" FontSize="32" FontWeight="Black"/>
+              </Viewbox>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource DataBadge}" Margin="0,8,0,0">
+            <StackPanel>
+              <TextBlock Text="TRACK" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
+              <ProgressBar x:Name="TrackProgress" Minimum="0" Maximum="1" Height="7" Margin="0,7,0,0" Background="#28355F" Foreground="#EC69D7"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </Grid>
     </Grid>
 
     <Grid Grid.Row="1" x:Name="Results" Visibility="Collapsed">
       <Border Width="550" HorizontalAlignment="Center" MaxHeight="520" VerticalAlignment="Center"
-              Background="#F0131833" BorderBrush="{StaticResource Stripe}" BorderThickness="2" CornerRadius="12" Padding="24">
+              Background="{StaticResource Steel}" BorderBrush="{StaticResource Stripe}" BorderThickness="3" CornerRadius="8" Padding="28">
         <StackPanel>
           <TextBlock x:Name="ResultsTitle" FontSize="21" FontWeight="Black" TextAlignment="Center" Foreground="#CBDBFF"/>
-          <TextBlock x:Name="Grade" FontSize="75" FontWeight="Black" TextAlignment="Center" Foreground="#70E9FF"/>
+          <TextBlock x:Name="Grade" FontSize="106" FontWeight="Black" FontStyle="Italic" TextAlignment="Center" Foreground="#CFFF63" Effect="{StaticResource PanelShadow}"/>
           <TextBlock x:Name="ResultsScore" FontSize="24" FontWeight="Bold" TextAlignment="Center"/>
           <TextBlock x:Name="ResultsJudges" FontSize="16" Foreground="#CBD5F9" TextAlignment="Center"
                      TextWrapping="Wrap" Margin="0,12,0,18"/>
@@ -168,8 +243,16 @@
         </StackPanel>
       </Border>
     </Grid>
-    <Border Grid.Row="2" Background="#F20B1128" BorderBrush="#384671" BorderThickness="0,1,0,0" Padding="24,0">
-      <TextBlock x:Name="Footer" VerticalAlignment="Center" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"/>
+    <Border Grid.Row="2" Margin="14,0,14,7" Background="{StaticResource Steel}" BorderBrush="#475CA4" BorderThickness="1"
+            CornerRadius="6" Padding="13,0">
+      <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Left" Style="{StaticResource DataBadge}" Padding="8,3" Margin="0,0,12,0"
+                BorderBrush="#88E1FF" VerticalAlignment="Center">
+          <TextBlock Text="CONTROLS" FontWeight="Bold" FontSize="12" Foreground="#88E1FF"/>
+        </Border>
+        <TextBlock x:Name="Footer" VerticalAlignment="Center" Style="{StaticResource Caption}"
+                   Foreground="#E1ECD0" TextWrapping="Wrap"/>
+      </DockPanel>
     </Border>
   </Grid>
 </Window>

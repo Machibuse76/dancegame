@@ -15,8 +15,8 @@ namespace PacDancegameDemo;
 
 public partial class MainWindow : Window
 {
-    private const string MenuControls = "↑ ↓ TRACK   ·   ← → CHART   ·   HOLD → PLAY   ·   HOLD ← OPTIONS   ·   ENTER / START ALSO PLAYS";
-    private const string StageControls = "← ↓ ↑ → STEP   ·   HOLD UNTIL THE TAIL   ·   HOLD ← BETWEEN NOTES / ESC / BACK TO EXIT STAGE";
+    private const string MenuControls = "↑ ↓ MUSIC   /   ← → CHART   /   ENTER OR HOLD → START   /   HOLD ← OPTIONS";
+    private const string StageControls = "← ↓ ↑ → STEP   /   HOLD THROUGH THE TAIL   /   ESC OR HOLD ← BETWEEN NOTES TO LEAVE";
     private const string ResultsControls = "HOLD ← OR → TRACK SELECT   ·   ENTER / START OR ESC / BACK ALSO WORKS";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
     private static readonly Color[] LaneColors = [
@@ -32,6 +32,10 @@ public partial class MainWindow : Window
     private readonly bool[] keyLane = new bool[4], padLane = new bool[4];
     private readonly Dictionary<PlayStep, (System.Windows.Shapes.Path Head, Rectangle? Tail)> visible = new();
     private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
+    private readonly bool[] receptorLit = new bool[4];
+    private readonly double[] lightUntil = new double[4];
+    private readonly Brush[] litFill = LaneColors.Select(c => (Brush)new LinearGradientBrush(Colors.White, c, 85)).ToArray();
+    private static readonly Brush ReceptorFill = new SolidColorBrush(Color.FromArgb(220, 10, 18, 39));
     private SongItem? selectedSong;
     private IReadOnlyList<Chart> charts = [];
     private Round? round;
@@ -76,7 +80,11 @@ public partial class MainWindow : Window
             Receptors.Children.Add(targets[i]);
         }
         SongList.SelectionChanged += (_, _) => SelectTrack();
-        DifficultyList.SelectionChanged += (_, _) => RefreshTrackDetails();
+        DifficultyList.SelectionChanged += (_, _) =>
+        {
+            if (DifficultyList.SelectedItem is { } selected) DifficultyList.ScrollIntoView(selected);
+            RefreshTrackDetails();
+        };
         Field.SizeChanged += (_, _) => PlaceReceptors();
         player.MediaOpened += (_, _) => PrepareRound();
         player.MediaFailed += (_, _) => { if (inStage) ShowProblem("This audio file couldn't be played. Try an MP3 or PCM WAV."); };
@@ -184,6 +192,7 @@ public partial class MainWindow : Window
         if (SongList.SelectedItem is not SongItem song || inStage) return;
         selectedSong = song;
         TrackTitle.Text = song.Name;
+        TrackIndex.Text = $"{SongList.SelectedIndex + 1:00} / {SongList.Items.Count:00}";
         Cover.Source = ReadImage(song.ImagePath);
         practice = song.ChartPath is null;
         settings = new() { Bpm = song.PracticeBpm, FirstBeatSeconds = song.FirstBeat };
@@ -249,6 +258,9 @@ public partial class MainWindow : Window
         Notes.Children.Clear();
         Menu.Visibility = Visibility.Collapsed;
         Stage.Visibility = Visibility.Visible;
+        ScreenTitle.Text = "STAGE 01";
+        ScreenSub.Text = "PLAYER 01   /   SINGLE PLAY";
+        ModeBadge.Text = "IN PLAY";
         Footer.Text = StageControls;
         PlayingTitle.Text = selectedSong.Name;
         PlayingChart.Text = ((Chart)DifficultyList.SelectedItem).Label;
@@ -257,6 +269,8 @@ public partial class MainWindow : Window
         Countdown.Text = "LOADING";
         TrackProgress.Value = 0;
         Groove.Value = .65;
+        GrooveValue.Text = "65%";
+        Groove.Foreground = Brushes.GreenYellow;
         Backdrop.Source = ReadImage(selectedSong.ImagePath);
         player.Open(new Uri(selectedSong.FilePath));
         PlaceReceptors();
@@ -280,6 +294,7 @@ public partial class MainWindow : Window
     private void Render(object? sender, EventArgs e)
     {
         PollPad();
+        if (inStage) LightReceptors();
         if (!inStage || round is null || confirmingExit) return;
         if (!started && preRoll.Elapsed.TotalSeconds >= 3)
         {
@@ -327,7 +342,8 @@ public partial class MainWindow : Window
         Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
         Score.Text = round.Score.ToString("0000000");
         Groove.Value = round.Life;
-        Groove.Foreground = round.Life < .25 ? Brushes.HotPink : Brushes.MediumSpringGreen;
+        GrooveValue.Text = $"{round.Life:P0}";
+        Groove.Foreground = round.Life < .25 ? Brushes.HotPink : Brushes.GreenYellow;
         feedbackUntil = Clock() + .65;
     }
 
@@ -404,14 +420,30 @@ public partial class MainWindow : Window
 
     private void PlaceReceptors()
     {
+        double line = LineY(Receptors.ActualHeight);
         for (int i = 0; i < 4; i++)
-            Place(targets[i], i, LaneCenter(i, Receptors.ActualWidth), LineY(Receptors.ActualHeight), SizeFor(Receptors.ActualWidth));
+            Place(targets[i], i, LaneCenter(i, Receptors.ActualWidth), line, SizeFor(Receptors.ActualWidth));
+        TargetLine.Width = Receptors.ActualWidth;
+        Canvas.SetTop(TargetLine, line + SizeFor(Receptors.ActualWidth) * .52);
+    }
+
+    private void LightReceptors()
+    {
+        double now = interfaceClock.Elapsed.TotalSeconds;
+        for (int i = 0; i < 4; i++)
+        {
+            bool lit = keyLane[i] || padLane[i] || now < lightUntil[i];
+            if (lit == receptorLit[i]) continue;
+            receptorLit[i] = lit;
+            targets[i].Fill = lit ? litFill[i] : ReceptorFill;
+            targets[i].StrokeThickness = lit ? 4 : 3;
+        }
     }
 
     private void LaneChanged(int lane, bool pressed)
     {
-        targets[lane].Fill = pressed ? new SolidColorBrush(Color.FromArgb(135, LaneColors[lane].R, LaneColors[lane].G, LaneColors[lane].B))
-            : new SolidColorBrush(Color.FromArgb(210, 10, 18, 39));
+        if (pressed) lightUntil[lane] = interfaceClock.Elapsed.TotalSeconds + .11;
+        LightReceptors();
         if (lane == 0 && !pressed || lane != 0 && pressed) exitCandidate = false;
         if (!inStage || confirmingExit || stageInputLock) return;
         if (pressed)
@@ -462,7 +494,11 @@ public partial class MainWindow : Window
         int lane = KeyLane(e.Key);
         if (lane >= 0)
         {
-            if (!e.IsRepeat && keys.Add(e.Key)) SetKeyboardLane(lane, true);
+            if (!e.IsRepeat && keys.Add(e.Key))
+            {
+                SetKeyboardLane(lane, true);
+                RouteMenuPanels();
+            }
             e.Handled = true;
             return;
         }
@@ -486,6 +522,8 @@ public partial class MainWindow : Window
         int lane = KeyLane(e.Key);
         if (lane < 0 || !keys.Remove(e.Key)) return;
         SetKeyboardLane(lane, keys.Any(k => KeyLane(k) == lane));
+        if (stageInputLock && UiMask == 0) stageInputLock = false;
+        RouteMenuPanels();
         e.Handled = true;
     }
 
@@ -569,6 +607,14 @@ public partial class MainWindow : Window
 
         if (startEdge) { ActivateSelection(); return; }
         if (backEdge) { BackSelection(); return; }
+        RouteMenuPanels();
+    }
+
+    private void RouteMenuPanels()
+    {
+        // Keyboard edges arrive as events as well as on the render loop. Feeding both
+        // to the same state machine catches quick taps without double-navigation.
+        if (!IsActive || calibrating || (inStage && !confirmingExit)) return;
         FloorAction action = floorMenu.Update(UiMask, interfaceClock.Elapsed.TotalSeconds);
         if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
@@ -846,7 +892,11 @@ public partial class MainWindow : Window
         if (round is null) return;
         var result = round;
         StopStage();
+        ScreenTitle.Text = "RESULTS";
+        ScreenSub.Text = selectedSong?.Name.ToUpperInvariant() ?? "SINGLE PLAY";
+        ModeBadge.Text = failed ? "FAILED" : "CLEAR";
         ResultsTitle.Text = failed ? "STAGE FAILED" : "STAGE CLEAR";
+        Grade.Foreground = failed ? Brushes.HotPink : Brushes.GreenYellow;
         Grade.Text = failed ? "E" : result.Accuracy switch { >= .9999 => "AAA", >= .95 => "AA", >= .90 => "A", >= .80 => "B", >= .70 => "C", _ => "D" };
         ResultsScore.Text = $"{result.Score:0000000}   /   {result.Accuracy:P1} ACCURACY";
         int[] c = result.Counts;
@@ -876,6 +926,9 @@ public partial class MainWindow : Window
         CloseOptions();
         Results.Visibility = Visibility.Collapsed;
         Menu.Visibility = Visibility.Visible;
+        ScreenTitle.Text = "SELECT MUSIC";
+        ScreenSub.Text = "SINGLE PLAY   /   4 PANEL";
+        ModeBadge.Text = "FREE PLAY";
         Footer.Text = MenuControls;
         PreviewSong();
     }

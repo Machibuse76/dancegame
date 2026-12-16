@@ -172,4 +172,15 @@ Test("generic USB button maps preserve opposite-panel jumps and axis defaults", 
     Check(Floor.DefaultMask([Floor.AxisBase, Floor.AxisBase + 3]) == (Floor.Left | Floor.Down));
     Check(Floor.DefaultMask([Floor.PovBase + 2, Floor.AxisBase, Floor.AxisBase + 3]) == Floor.Up);
 });
+Test("a keyboard tap shorter than a video frame navigates once", () =>
+{
+    var menu = new Floor.MenuPress();
+    Check(menu.Update(Floor.Up, 1.000) == FloorAction.None); // KeyDown
+    Check(menu.Update(0, 1.006) == FloorAction.Up);         // KeyUp before the next frame
+    Check(menu.Update(0, 1.016) == FloorAction.None);       // Render doesn't repeat the tap
+    Check(menu.Update(Floor.Left, 2.000) == FloorAction.None);
+    Check(menu.Update(Floor.Left, 2.800) == FloorAction.Back);
+    menu.Reset(Floor.Left); // options opened while the key was still down
+    Check(menu.Update(0, 2.810) == FloorAction.None);
+});
 Console.WriteLine($"{passed} timing, scoring and pad-control tests passed.");

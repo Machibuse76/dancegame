@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using PacDancegameDemo.Models;
 
 namespace PacDancegameDemo;
@@ -14,13 +13,15 @@ public partial class MainWindow
     private readonly PadJoinGate joinGate = new();
     private IReadOnlyList<SongItem> librarySongs = [];
     private int songIndex = -1, wheelDirection;
+    private readonly SongReel reel = new();
+    private int drawnSong = int.MinValue;
     private AttractPreview hookTags;
     private readonly Dictionary<string, ImageSource> wheelArt = new(StringComparer.OrdinalIgnoreCase);
 
     private void MoveWheel(int direction)
     {
         if (librarySongs.Count < 2 || !TrackSelectOpen) return;
-        wheelDirection = direction;
+        wheelDirection = librarySongs.Count == 2 ? 1 : direction;
         songIndex = SongWheelRules.Wrap(songIndex + direction, librarySongs.Count);
         SelectTrack();
     }
@@ -30,13 +31,14 @@ public partial class MainWindow
 
     private bool CanJoin => IsActive && TrackSelectOpen && !duo && arcade is null;
 
-    private void OnWheelNeighbor(object sender, RoutedEventArgs e)
+    private void InitializeSongWheel()
     {
-        if (sender is Button { Tag: string tag } && int.TryParse(tag, out int direction))
+        ReelHost.Children.Add(reel);
+        reel.Browse += direction =>
         {
             lastActivity = interfaceClock.Elapsed.TotalSeconds;
             MoveWheel(direction);
-        }
+        };
     }
 
     private void OnSongWheelScroll(object sender, MouseWheelEventArgs e)
@@ -49,27 +51,23 @@ public partial class MainWindow
 
     private void SyncWheel()
     {
-        var (prior, next) = SongWheelRules.Neighbors(songIndex, librarySongs.Count);
-        Put(prior, PriorTrackCard, PriorTrackArt, PriorTrackName);
-        Put(next, NextTrackCard, NextTrackArt, NextTrackName);
-        CurrentTrackName.Text = selectedSong?.Name ?? "NO SONGS FOUND";
-        CurrentTrackArt.Source = Thumbnail(selectedSong);
-        CurrentTrackStats.Text = charts.Count == 0 ? "NO PLAYABLE CHART" :
-            $"{(practice ? settings.Bpm : charts[0].Bpm):0.##} BPM   •   {charts.Count} {(charts.Count == 1 ? "CHART" : "CHARTS")}";
-        var travel = (TranslateTransform)CurrentTrackCard.RenderTransform;
-        if (wheelDirection != 0 && SystemParameters.ClientAreaAnimation)
-            travel.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(wheelDirection * 14, 0,
-                TimeSpan.FromMilliseconds(165)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
-        wheelDirection = 0;
-
-        void Put(int index, Button card, Image art, TextBlock label)
+        string info = charts.Count == 0 ? "NO PLAYABLE CHART" :
+            $"{(practice && estimatedBpm ? "~" : "")}{(practice ? settings.Bpm : charts[0].Bpm):0.##} BPM   •   " +
+            $"{charts.Count} {(charts.Count == 1 ? "CHART" : "CHARTS")}";
+        if (drawnSong == songIndex)
         {
-            card.Visibility = index < 0 ? Visibility.Hidden : Visibility.Visible;
-            if (index < 0) { art.Source = null; label.Text = ""; return; }
-            var song = librarySongs[index];
-            label.Text = song.Name;
-            art.Source = Thumbnail(song);
+            reel.UpdateDetails(info);
+            return;
         }
+        drawnSong = songIndex;
+        var entries = SongWheelRules.ReelSlots(librarySongs.Count).Select(offset =>
+        {
+            int i = SongWheelRules.Wrap(songIndex + offset, librarySongs.Count);
+            var item = i >= 0 ? librarySongs[i] : null;
+            return new ReelEntry(offset, item?.Name ?? "NO SONGS FOUND", Thumbnail(item));
+        });
+        reel.SetEntries(entries, info, wheelDirection);
+        wheelDirection = 0;
     }
 
     private ImageSource Thumbnail(SongItem? song)

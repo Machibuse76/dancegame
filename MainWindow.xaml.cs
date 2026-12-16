@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeSongWheel();
         InitializeArcade();
         Footer.Text = MenuControls;
         LoadBindings();

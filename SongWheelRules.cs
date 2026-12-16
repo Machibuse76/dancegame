@@ -4,12 +4,25 @@ internal static class SongWheelRules
 {
     public static int Wrap(int index, int count) => count <= 0 ? -1 : ((index % count) + count) % count;
 
-    public static (int Previous, int Next) Neighbors(int index, int count) => count switch
+    public static IReadOnlyList<int> ReelSlots(int count) => count switch
     {
-        < 2 => (-1, -1),
-        2 => (-1, Wrap(index + 1, count)), // Each card represents a distinct song.
-        _ => (Wrap(index - 1, count), Wrap(index + 1, count))
+        <= 1 => [0], // Zero songs still gets a centered placeholder.
+        2 => [0, 1],
+        3 => [-1, 0, 1],
+        4 => [-1, 0, 1, 2],
+        _ => [-2, -1, 0, 1, 2]
     };
+
+    public static (double X, double Y, double Scale, double Angle, double Opacity) ReelPose(
+        double slot, double width, double height)
+    {
+        double arc = Math.Clamp(slot, -2.82, 2.82) * Math.PI / 6;
+        double depth = Math.Cos(arc);
+        return (width * (.54 + .36 * (1 - depth)),
+            height * (.50 + .54 * Math.Sin(arc)),
+            .45 + .55 * depth, slot * 5.5,
+            Math.Clamp(1.31 - Math.Abs(slot) * .34, 0, 1));
+    }
 
     public static (double Start, double End)? Hook(double duration, AttractPreview tags, AttractPreview overrides)
     {

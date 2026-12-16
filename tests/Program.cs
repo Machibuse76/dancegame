@@ -448,8 +448,24 @@ Test("autoplay handles chords, holds and skipped render frames at original note 
 Test("song wheel wraps in both directions without duplicate jackets", () =>
 {
     Check(SongWheelRules.Wrap(-1, 5) == 4 && SongWheelRules.Wrap(5, 5) == 0);
-    Check(SongWheelRules.Neighbors(0, 0) == (-1, -1) && SongWheelRules.Neighbors(0, 1) == (-1, -1));
-    Check(SongWheelRules.Neighbors(1, 2) == (-1, 0) && SongWheelRules.Neighbors(0, 5) == (4, 1));
+    for (int count = 1; count <= 8; count++)
+    {
+        var slots = SongWheelRules.ReelSlots(count);
+        Check(slots.Count == Math.Min(5, count) && slots.Contains(0));
+        Check(slots.Select(slot => SongWheelRules.Wrap(slot, count)).Distinct().Count() == slots.Count);
+    }
+});
+Test("song drum foreshortens cards and curves them away on both sides", () =>
+{
+    var front = SongWheelRules.ReelPose(0, 490, 220);
+    var above = SongWheelRules.ReelPose(-1, 490, 220);
+    var below = SongWheelRules.ReelPose(1, 490, 220);
+    var far = SongWheelRules.ReelPose(2, 490, 220);
+    Check(front.Scale == 1 && above.Scale == below.Scale && far.Scale < below.Scale && below.Scale < front.Scale);
+    Near(above.X, below.X);
+    Near(above.Y + below.Y, 2 * front.Y);
+    Check(far.X > below.X && below.X > front.X && far.Y > below.Y && below.Y > front.Y);
+    Check(above.Angle < 0 && below.Angle > 0 && far.Opacity < below.Opacity);
 });
 Test("song picker plays explicit hooks and clamps invalid cuts to playable audio", () =>
 {

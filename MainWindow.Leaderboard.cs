@@ -69,7 +69,7 @@ public partial class MainWindow
         RefreshScoreScreen();
     }
 
-    private void OpenSongScores()
+    private void OpenSongScores(int player = 1)
     {
         if (RequireGradePrompts()) return;
         if (ModifiersOpen || selectedSong is null || SelectedChart is null || inStage || Attract.IsVisible ||
@@ -80,7 +80,7 @@ public partial class MainWindow
         scoreEntry = null;
         scoreLetters = null;
         boardMessage = "";
-        boardChart = player1Index;
+        boardChart = player == 2 && duo && ChartAt(player2Index) is not null ? player2Index : player1Index;
         ScoreOverlay.Visibility = Visibility.Visible;
         ResetScoreControls();
         RefreshScoreScreen();
@@ -123,7 +123,7 @@ public partial class MainWindow
         }
         else BoardStatus.Text = boardMessage;
         BoardHelp.Text = entering ? "↑ ↓ LETTER   •   ← → SLOT   •   HOLD → SAVE   •   HOLD ← SKIP"
-            : "← → CHART   •   HOLD EITHER SIDE TO GO BACK   •   F4 CLOSE";
+            : "TAP ← / → CHANGE CHART   •   HOLD ← / → BACK";
     }
 
     private void PaintScoreInitials()

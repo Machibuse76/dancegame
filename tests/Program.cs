@@ -760,4 +760,25 @@ Test("music level sampling follows track time; smoothing attacks quickly and dec
     Check(motion.Update(default, 1.05) == default);
 });
 
+Test("hold down opens scores without also changing song, preserving normal taps and initials", () =>
+{
+    foreach (var pad in new[] { new Floor.MenuPress(), new Floor.MenuPress() })
+    {
+        Check(pad.Update(Floor.Down, 1, true) == FloorAction.None);
+        Check(pad.Update(0, 1.2, true) == FloorAction.Down);
+        Check(pad.Update(Floor.Down, 2, true) == FloorAction.None);
+        Check(pad.Update(Floor.Down, 2.71, true) == FloorAction.Scores);
+        pad.Reset(Floor.Down); // Overlay opens while the panel is still held.
+        Check(pad.Update(0, 2.85) == FloorAction.None);
+        Check(pad.Update(Floor.Down, 3) == FloorAction.None);
+        Check(pad.Update(0, 4) == FloorAction.Down); // Leaderboard editor has no wheel shortcuts.
+        Check(pad.Update(Floor.Left, 5) == FloorAction.None);
+        Check(pad.Update(Floor.Left, 5.7) == FloorAction.Back);
+    }
+
+    var quickRelease = new Floor.MenuPress();
+    Check(quickRelease.Update(Floor.Down, 0, true) == FloorAction.None);
+    Check(quickRelease.Update(0, .72, true) == FloorAction.Scores);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

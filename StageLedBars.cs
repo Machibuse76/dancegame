@@ -6,6 +6,7 @@ namespace PacDancegameDemo;
 /// <summary>Decorative edge rails; never measure or hit-test the playfield.</summary>
 internal sealed class StageLedBars : FrameworkElement
 {
+    public const double EdgeInset = 2, RailWidth = 15, RequiredDuoMargin = EdgeInset + RailWidth + 3;
     private static readonly Brush Housing = Make(222, 15, 9, 35);
     private static readonly Pen Rim = MakeRim();
     private static readonly Brush Off = Make(255, 36, 24, 61);
@@ -41,13 +42,13 @@ internal sealed class StageLedBars : FrameworkElement
         double height = Math.Min(RenderSize.Height - 24, RenderSize.Height * .86);
         double top = (RenderSize.Height - height) / 2;
         int segments = Math.Clamp((int)(height / 13), 4, 32);
-        DrawRail(dc, 3, top, height, segments, left, Bass);
-        DrawRail(dc, RenderSize.Width - 13, top, height, segments, right, Music);
+        DrawRail(dc, EdgeInset, top, height, segments, left, Bass);
+        DrawRail(dc, RenderSize.Width - EdgeInset - RailWidth, top, height, segments, right, Music);
     }
 
     private static void DrawRail(DrawingContext dc, double x, double y, double height, int count, int level, Brush[] palette)
     {
-        const double width = 10, cap = 5;
+        const double width = RailWidth, cap = 5;
         dc.DrawRoundedRectangle(Housing, Rim, new Rect(x, y, width, height), 4, 4);
         double pitch = (height - 2 * cap) / count;
         double ledHeight = Math.Clamp(pitch - 2.0, 2, 16);

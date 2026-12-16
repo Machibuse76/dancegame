@@ -212,8 +212,9 @@
         <Border BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,2" Background="{StaticResource Steel}" Margin="0,0,0,5" Padding="14,7">
           <DockPanel>
             <TextBlock x:Name="TrackIndex" DockPanel.Dock="Right" Text="01 / 01" Foreground="#D5FF83" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
-            <Button DockPanel.Dock="Right" Content="SCORES" Padding="8,2" Margin="0,0,8,0" FontSize="12"
-                    Click="OnSongScoresClick" ToolTip="Song high scores (F4)"/>
+            <Button x:Name="WheelScores" DockPanel.Dock="Right" Content="HOLD ↓ SCORES" Padding="8,2" Margin="0,0,8,0" FontSize="12"
+                    Click="OnSongScoresClick" AutomationProperties.Name="Song high scores"
+                    ToolTip="Hold Down on either pad to view the selected chart’s scores (or press F4)"/>
             <TextBlock Text="✦  SONG WHEEL" Foreground="#FFF1AE" Effect="{StaticResource PanelShadow}" FontFamily="{StaticResource ComicFont}"
                        FontSize="23" FontWeight="Black" FontStyle="Italic"/>
           </DockPanel>

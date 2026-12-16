@@ -158,7 +158,7 @@ public partial class MainWindow
     private void ResizeDuo(Size size)
     {
         if (size.Width <= 0 || size.Height <= 0) return;
-        const double max = 1440, gap = 12, margin = 15;
+        const double max = 1440, gap = 12, margin = StageLedBars.RequiredDuoMargin;
         double total = Math.Max(0, Math.Min(max, size.Width - 2 * margin));
         double width = Math.Max(0, (total - gap) / 2);
         double left = (size.Width - total) / 2, height = Math.Max(0, size.Height - 14);
@@ -308,6 +308,7 @@ public partial class MainWindow
         if (!duo || !IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibrating || calibratingTiming || (inStage && !confirmingExit)) return;
         FloorAction action = secondMenu.Update(SecondMask, interfaceClock.Elapsed.TotalSeconds, TrackSelectOpen);
         if (action == FloorAction.Modifiers) OpenModifiers();
+        else if (action == FloorAction.Scores) OpenSongScores(player: 2);
         else if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
         else if (action != FloorAction.None)

@@ -14,7 +14,7 @@ namespace PacDancegameDemo;
 
 public partial class MainWindow : Window
 {
-    private const string MenuControls = "↑ ↓ MUSIC  /  ← → CHART  /  HOLD ↑ PLAYER MODS  /  HOLD → START  /  HOLD ← OPTIONS";
+    private const string MenuControls = "TAP ↑↓ MUSIC  /  TAP ←→ CHART  /  HOLD ↓ SCORES  /  HOLD ↑ MODS  /  HOLD → START  /  HOLD ← OPTIONS";
     private const string StageControls = "← ↓ ↑ → STEP   /   HOLD THROUGH THE TAIL   /   ESC OR HOLD ← BETWEEN NOTES TO LEAVE";
     private const string ResultsControls = "HOLD ← HIGH SCORES  /  HOLD → NEXT  /  ENTER CONTINUE";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
@@ -860,6 +860,7 @@ public partial class MainWindow : Window
         if (!IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibratingTiming || calibrating || (inStage && !confirmingExit)) return;
         FloorAction action = floorMenu.Update(UiMask, interfaceClock.Elapsed.TotalSeconds, TrackSelectOpen);
         if (action == FloorAction.Modifiers) OpenModifiers();
+        else if (action == FloorAction.Scores) OpenSongScores();
         else if (action == FloorAction.Select) ActivateSelection();
         else if (action == FloorAction.Back) BackSelection();
         else if (action != FloorAction.None)

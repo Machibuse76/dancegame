@@ -1,6 +1,6 @@
 namespace PacDancegameDemo;
 
-internal enum FloorAction { None, Left, Down, Up, Right, Back, Select, Modifiers }
+internal enum FloorAction { None, Left, Down, Up, Right, Back, Select, Modifiers, Scores }
 internal static class Floor
 {
     public const int Left = 1, Down = 2, Up = 4, Right = 8;
@@ -19,7 +19,7 @@ internal static class Floor
             suppress = mask != 0;
         }
 
-        public FloorAction Update(int mask, double now, bool modifiersAvailable = false)
+        public FloorAction Update(int mask, double now, bool wheelShortcuts = false)
         {
             if (suppress)
             {
@@ -36,13 +36,19 @@ internal static class Floor
             }
 
             int active = current;
-            bool isHold = now - since >= Hold && (active is Left or Right || active == Up && modifiersAvailable);
+            bool isHold = now - since >= Hold && (active is Left or Right || (wheelShortcuts && (active is Up or Down)));
             if (mask == active && !isHold) return FloorAction.None;
             current = 0;
             if (isHold && (mask == active || mask == 0))
             {
                 suppress = mask != 0;
-                return active == Left ? FloorAction.Back : active == Up ? FloorAction.Modifiers : FloorAction.Select;
+                return active switch
+                {
+                    Left => FloorAction.Back,
+                    Up => FloorAction.Modifiers,
+                    Down => FloorAction.Scores,
+                    _ => FloorAction.Select
+                };
             }
             if (mask != 0)
             {

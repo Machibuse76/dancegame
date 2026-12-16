@@ -39,6 +39,9 @@ internal static class Program
                 Get<TextBlock>("P1DifficultyName").Text = "SUPER EXTRA CHALLENGE";
                 Get<TextBlock>("P2DifficultyName").Text = "DIFFICULT";
                 Layout(new Size(width, width == 860 ? 570 : 720));
+                var scores = Get<Button>("WheelScores");
+                if (scores.ActualWidth < 80 || !scores.Content.ToString()!.Contains("HOLD ↓"))
+                    throw new Exception("The pad score shortcut is not visible on the song wheel.");
                 CheckChartLabel("P1");
                 if (duo) CheckChartLabel("P2");
             }
@@ -92,6 +95,22 @@ internal static class Program
                     throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
             }
             Console.WriteLine($"PASS Windows WPF stage at {width:0}px");
+        }
+        Get<Grid>("DuoOverlay").Visibility = Visibility.Visible;
+        Get<Canvas>("StageSurface").Visibility = Visibility.Collapsed;
+        var duoSurface = Get<Canvas>("DuoSurface");
+        var railType = edgeLeds.GetType();
+        double railOutside = (double)railType.GetField("EdgeInset")!.GetRawConstantValue()! +
+            (double)railType.GetField("RailWidth")!.GetRawConstantValue()! + .5;
+        foreach (double width in new[] { 860d, 1280d, 1920d })
+        {
+            Layout(new Size(width, 680));
+            foreach (FrameworkElement deck in duoSurface.Children)
+            {
+                double left = Canvas.GetLeft(deck);
+                if (!double.IsFinite(left) || left < railOutside || left + deck.ActualWidth > duoSurface.ActualWidth - railOutside)
+                    throw new Exception($"A wider LED rail overlaps a player deck at {width}px.");
+            }
         }
         Get<Grid>("Stage").Visibility = Visibility.Collapsed;
         Get<Grid>("Results").Visibility = Visibility.Visible;

@@ -59,15 +59,15 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 
 ## Attract Mode excerpts
 
-Demos rotate through the cabinet's songs, playing about 18 seconds by default. The game plays through the visible step chart automatically, with the song's artwork or muted video. Autoplay doesn't award records, alter the selected song, or count toward an arcade set. **Idle attract loop** and **Attract volume** in Cabinet Options are saved separately from song playback settings; set the volume to 0 for moving, silent demos.
+Demos play **about 40 seconds** by default. If any songs have playable video, the attract loop rotates through only those songs. When none can play with video, it falls back to audio-only demos with artwork. Autoplay doesn't award records, change the selected song, or count toward an arcade set. **Idle attract loop** and **Attract volume** are saved independently in Cabinet Options.
 
-By default, the game chooses a playable excerpt near the first third of each song. It reads `#SAMPLESTART` and `#SAMPLELENGTH` from `.sm` charts, and you can override either field in that song's `song.settings.json`:
+Attract uses the configured preview start or `#SAMPLESTART` when available, otherwise it picks a playable section near the first third. Override individual demos without changing short song-wheel hooks:
 
 ```json
-{ "previewStartSeconds": 48.5, "previewLengthSeconds": 16 }
+{ "attractStartSeconds": 48.5, "attractLengthSeconds": 45 }
 ```
 
-Attract excerpts are limited to 5–30 seconds where the track permits and skip missing or unreadable songs. The Song Wheel reads the same preview metadata; without it, the hook defaults to about 12 seconds from near the first third of the song. Wheel previews fade in and out and stop when leaving song select.
+Demos can be set to 5–60 seconds where the media permits. Videos with a separate soundtrack are limited by the shorter file. The Song Wheel keeps its own short preview lengths and reads `previewStartSeconds`, `previewLengthSeconds`, `#SAMPLESTART`, and `#SAMPLELENGTH` as before. Screen fades and visual demo fades respect the Windows animation setting and don't delay controls or scoring.
 
 ## Existing songs and charts
 

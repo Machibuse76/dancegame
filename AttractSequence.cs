@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using PacDancegameDemo.Models;
 
 namespace PacDancegameDemo;
 
 internal readonly record struct AttractPreview(double? Start, double? Length)
 {
+    public static AttractPreview ForDemo(SongItem song, AttractPreview tags) =>
+        new(song.AttractStart ?? song.PreviewStart ?? tags.Start, song.AttractLength);
+
     public static AttractPreview FromSimfile(string content)
     {
         double? Tag(string name)
@@ -19,18 +23,19 @@ internal readonly record struct AttractPreview(double? Start, double? Length)
 
 internal sealed record AttractSegment(double Start, double End, IReadOnlyList<Step> Steps)
 {
+    public const double DefaultSeconds = 40, MaxSeconds = 60;
     public double Length => End - Start;
 
     public static AttractSegment? Select(double duration, AttractPreview preview, IReadOnlyList<Step> steps)
     {
         if (!double.IsFinite(duration) || duration < 2.4 || steps.Count == 0) return null;
         double latestEnd = duration - .18;
-        double length = Math.Min(latestEnd, Math.Clamp(preview.Length is double l && double.IsFinite(l) ? l : 18, 5, 30));
+        double length = Math.Min(latestEnd, Math.Clamp(preview.Length is double l && double.IsFinite(l) ? l : DefaultSeconds, 5, MaxSeconds));
         double maxStart = Math.Max(0, latestEnd - length);
         double preferred = Math.Clamp(duration * .27, 0, maxStart);
         if (preview.Start is double selected && double.IsFinite(selected))
         {
-            var exact = Build(Math.Clamp(selected, 0, Math.Max(0, latestEnd - Math.Min(4, length))));
+            var exact = Build(Math.Clamp(selected, 0, maxStart));
             if (exact.Steps.Count > 0) return exact;
         }
         // Prefer a musical excerpt around the first third; try surrounding sections if it is empty.
@@ -50,6 +55,39 @@ internal sealed record AttractSegment(double Start, double End, IReadOnlyList<St
                 .OrderBy(n => n.Time).ThenBy(n => n.Lane).ToArray();
             return new(start, end, playable);
         }
+    }
+}
+
+internal sealed record AttractCandidate(SongItem Song, bool RequiresVideo);
+
+/// <summary>Keep rotating valid video selections. Audio-only is used only if no video can play.</summary>
+internal sealed class AttractPlaylist
+{
+    private readonly SongItem[] tracks, videos;
+    private readonly HashSet<SongItem> rejectedVideo = [], rejectedAudio = [];
+    private int videoCursor, audioCursor;
+
+    public AttractPlaylist(IEnumerable<SongItem> choices)
+    {
+        tracks = choices.Where(s => !string.IsNullOrWhiteSpace(s.FilePath)).ToArray();
+        videos = tracks.Where(s => !string.IsNullOrWhiteSpace(s.VideoPath)).ToArray();
+    }
+
+    public AttractCandidate? Next() => Take(videos, rejectedVideo, ref videoCursor, true)
+        ?? Take(tracks, rejectedAudio, ref audioCursor, false);
+
+    public void Reject(AttractCandidate candidate) =>
+        (candidate.RequiresVideo ? rejectedVideo : rejectedAudio).Add(candidate.Song);
+
+    private static AttractCandidate? Take(SongItem[] choices, HashSet<SongItem> rejected, ref int cursor, bool video)
+    {
+        for (int i = 0; i < choices.Length; i++)
+        {
+            var pick = choices[cursor];
+            cursor = (cursor + 1) % choices.Length;
+            if (!rejected.Contains(pick)) return new(pick, video);
+        }
+        return null;
     }
 }
 

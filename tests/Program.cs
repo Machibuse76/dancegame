@@ -795,4 +795,39 @@ Test("a fresh left or down tap selects High Scores on results without a hold", (
     Check(!Floor.OpensResultScores(FloorAction.Up) && !Floor.OpensResultScores(FloorAction.Select));
 });
 
+Test("attract rotates playable video candidates without mixing in audio-only songs", () =>
+{
+    var audio = new PacDancegameDemo.Models.SongItem { Name = "Audio", FilePath = "just.mp3" };
+    var v1 = new PacDancegameDemo.Models.SongItem { Name = "Video 1", FilePath = "v1.mp4", VideoPath = "v1.mp4" };
+    var v2 = new PacDancegameDemo.Models.SongItem { Name = "Video 2", FilePath = "v2.mp3", VideoPath = "v2.mp4" };
+    var rotation = new AttractPlaylist([audio, v1, v2]);
+    Check(rotation.Next() is { Song: var one, RequiresVideo: true } && one == v1);
+    Check(rotation.Next() is { Song: var two, RequiresVideo: true } && two == v2);
+    rotation.Reject(new(v1, true));
+    Check(rotation.Next() == new AttractCandidate(v2, true));
+    Check(rotation.Next() == new AttractCandidate(v2, true));
+    rotation.Reject(new(v2, true));
+    Check(rotation.Next() == new AttractCandidate(audio, false));
+
+    var audioOnly = new AttractPlaylist([audio]);
+    Check(audioOnly.Next() == new AttractCandidate(audio, false));
+    audioOnly.Reject(new(audio, false));
+    Check(audioOnly.Next() is null);
+});
+Test("attract defaults to a 40-second cut without extending the song wheel hook", () =>
+{
+    var song = new PacDancegameDemo.Models.SongItem { Name = "Video", FilePath = "song.mp4", PreviewStart = 100, PreviewLength = 12 };
+    var tags = new AttractPreview(35, 14);
+    var steps = Enumerable.Range(0, 150).Select(i => new Step(i % 4, i)).ToArray();
+    var choice = AttractPreview.ForDemo(song, tags);
+    Check(choice == new AttractPreview(100, null));
+    var full = AttractSegment.Select(120, choice, steps)!;
+    Near(full.Length, 40);
+    Check(full.End < 120 && full.Start < 100);
+    var custom = new PacDancegameDemo.Models.SongItem { Name = "Video", FilePath = "song.mp4", AttractStart = 8, AttractLength = 99 };
+    var capped = AttractSegment.Select(120, AttractPreview.ForDemo(custom, tags), steps)!;
+    Near(capped.Start, 8);
+    Near(capped.Length, 60);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

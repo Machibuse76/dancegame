@@ -12,6 +12,10 @@ internal static class Program
         app.InitializeComponent();
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
+        var fadeVeil = ((Grid)root).Children.OfType<System.Windows.Shapes.Rectangle>().Single(el => el.Name == "ScreenFadeVeil");
+        if (fadeVeil.IsHitTestVisible || fadeVeil.Focusable || fadeVeil.Opacity != 0 || Grid.GetRowSpan(fadeVeil) != 3)
+            throw new Exception("Screen fades must cover the cabinet without capturing input or hiding the idle UI.");
+
         T Get<T>(string name) where T : class => (T)window.FindName(name);
         Get<FrameworkElement>("Menu").Visibility = Visibility.Collapsed;
         Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;

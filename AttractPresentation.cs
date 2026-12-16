@@ -45,7 +45,7 @@ internal sealed class AttractSettings
 
 internal sealed class AttractPresentation
 {
-    private enum Phase { Off, Marquee, Loading, Analyzing, Seeking, Demo }
+    private enum Phase { Off, Marquee, Loading, VideoLoading, Analyzing, Seeking, Demo }
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly ScrollClock scroll = new();
     private readonly DuoDeck deck = new(1, "AUTOPLAY DEMO");
@@ -56,11 +56,6 @@ internal sealed class AttractPresentation
     private readonly Grid mediaFrame = new() { ClipToBounds = true };
     private readonly Image soundtrackPicture = new() { Stretch = Stretch.UniformToFill, Opacity = .68, Visibility = Visibility.Collapsed };
     private readonly Image picture = new() { Stretch = Stretch.UniformToFill, Opacity = .44 };
-    private readonly MediaElement video = new()
-    {
-        Stretch = Stretch.UniformToFill, IsMuted = true, Opacity = .68, Visibility = Visibility.Collapsed,
-        LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual
-    };
     private readonly TextBlock title = Text(48, Brushes.White);
     private readonly TextBlock detail = Text(18, Brushes.LightSteelBlue);
     private readonly TextBlock song = Text(17, Brushes.White);
@@ -71,15 +66,16 @@ internal sealed class AttractPresentation
     private readonly Border songPlaque;
     private readonly Border bottom;
     private readonly AttractSettings settings;
-    private IReadOnlyList<SongItem> playlist = [];
+    private AttractPlaylist playlist = new([]);
     private readonly bool[] lamps = new bool[4];
     private int index = -1, pictureIndex, mediaIndex;
     private Phase phase;
-    private MediaPlayer? music;
-    private SongItem? candidate;
+    private MediaPlayer? music, silentVideo;
+    private ImageSource? readyPicture;
+    private AttractCandidate? candidate;
     private AttractSegment? segment;
     private AttractAutoplay? autoplay;
-    private double deadline, nextPicture, lastPosition;
+    private double deadline, nextPicture, lastPosition, nextVideoSync, marqueeShown;
     public Grid View { get; } = new() { ClipToBounds = true };
     public bool Running => phase != Phase.Off;
     public bool StreakEffects { get; set; } = true;
@@ -90,7 +86,6 @@ internal sealed class AttractPresentation
         this.settings = settings;
         mediaFrame.Children.Add(picture);
         mediaFrame.Children.Add(soundtrackPicture);
-        mediaFrame.Children.Add(video);
         View.Children.Add(canvas);
         canvas.Children.Add(mediaFrame);
         introMascot = new(mascot, 235, 184);
@@ -135,20 +130,12 @@ internal sealed class AttractPresentation
         View.Children.Add(bottom);
         View.Children.Add(ledBars);
         View.SizeChanged += (_, e) => Resize(e.NewSize);
-        video.MediaOpened += (_, _) =>
-        {
-            if (phase is not Phase.Demo || music is null || candidate?.VideoPath is null) return;
-            video.Position = music.Position;
-            video.Play();
-        };
-        video.MediaFailed += (_, _) => { video.Visibility = Visibility.Collapsed; };
-        video.MediaEnded += (_, _) => { video.Visibility = Visibility.Collapsed; };
     }
 
     public void Start(IEnumerable<SongItem> tracks)
     {
         Stop();
-        playlist = tracks.ToArray();
+        playlist = new(tracks);
         index = -1;
         ShowMarquee();
     }
@@ -157,7 +144,7 @@ internal sealed class AttractPresentation
     {
         phase = Phase.Off;
         CloseMedia();
-        playlist = [];
+        playlist = new([]);
     }
 
     private void ShowMarquee()
@@ -165,6 +152,8 @@ internal sealed class AttractPresentation
         phase = Phase.Marquee;
         CloseMedia();
         picture.Source = null;
+        marqueeShown = clock.Elapsed.TotalSeconds;
+        marquee.Opacity = SystemParameters.ClientAreaAnimation ? 0 : 1;
         marquee.Visibility = Visibility.Visible;
         deck.View.Visibility = songPlaque.Visibility = Visibility.Collapsed;
         title.Text = "STEP TO START";
@@ -179,7 +168,11 @@ internal sealed class AttractPresentation
         if (phase == Phase.Off) return;
         // A slow breath, not a cabinet strobe.
         bottom.Opacity = SystemParameters.ClientAreaAnimation ? .87 + .13 * (.5 + .5 * Math.Cos(now * Math.Tau / 2.7)) : 1;
-        if (marquee.IsVisible) introMascot.Draw(now * 1.8);
+        if (marquee.IsVisible)
+        {
+            introMascot.Draw(now * 1.8);
+            marquee.Opacity = SystemParameters.ClientAreaAnimation ? Math.Clamp((now - marqueeShown) / .24, 0, 1) : 1;
+        }
         switch (phase)
         {
             case Phase.Marquee:
@@ -188,10 +181,15 @@ internal sealed class AttractPresentation
             case Phase.Loading:
                 if (now >= deadline) TrySource();
                 break;
+            case Phase.VideoLoading:
+                if (now >= deadline) RejectCandidate();
+                break;
             case Phase.Seeking:
                 if (music is not { } ready || segment is not { } cut) { ShowMarquee(); break; }
                 double position = ready.Position.TotalSeconds;
-                if (position >= cut.Start - .075 && position <= cut.End - .22) BeginDemo(now, position);
+                bool videoReady = silentVideo is not { } picturePlayer ||
+                    Math.Abs(picturePlayer.Position.TotalSeconds - position) < .4;
+                if (position >= cut.Start - .075 && position <= cut.End - .22 && videoReady) BeginDemo(now, position);
                 else if (now >= deadline) TrySource();
                 break;
             case Phase.Demo:
@@ -201,9 +199,13 @@ internal sealed class AttractPresentation
                 lastPosition = Math.Max(lastPosition, at);
                 var lights = ledResponse.Update(ledReader.At(lastPosition), now);
                 ledBars.Paint(lights.Bass, lights.Music, MusicLeds);
-                double fade = Math.Min(Math.Clamp((lastPosition - part.Start) / .18, 0, 1),
-                    Math.Clamp((part.End - lastPosition) / .35, 0, 1));
-                playing.Volume = settings.Volume / 100d * fade;
+                ApplyDemoFade(part, lastPosition);
+                if (silentVideo is { } alternate && Math.Abs(alternate.Position.TotalSeconds - lastPosition) > .36 &&
+                    now >= nextVideoSync)
+                {
+                    alternate.Position = playing.Position;
+                    nextVideoSync = now + 1.2;
+                }
                 auto.Advance(lastPosition);
                 for (int lane = 0; lane < 4; lane++)
                 {
@@ -211,7 +213,7 @@ internal sealed class AttractPresentation
                     if (on != lamps[lane]) { lamps[lane] = on; deck.SetPressed(lane, on); }
                 }
                 deck.Render(scroll.Advance(lastPosition, now), 1.75, now);
-                danceMascot.View.Visibility = View.ActualWidth >= 480 && !video.IsVisible && !soundtrackPicture.IsVisible
+                danceMascot.View.Visibility = View.ActualWidth >= 480 && !soundtrackPicture.IsVisible
                     ? Visibility.Visible : Visibility.Collapsed;
                 if (danceMascot.View.Visibility == Visibility.Visible)
                     danceMascot.Draw(beatMap?.At(lastPosition) ?? lastPosition * 2);
@@ -222,47 +224,99 @@ internal sealed class AttractPresentation
 
     private void OpenNext()
     {
-        if (playlist.Count == 0) { deadline = clock.Elapsed.TotalSeconds + 4; return; }
-        index = (index + 1) % playlist.Count;
-        var track = playlist[index];
-        candidate = track;
+        if (playlist.Next() is not { } next)
+        {
+            detail.Text = "PICK A SONG AND STEP IN";
+            deadline = clock.Elapsed.TotalSeconds + 4;
+            return;
+        }
+        index++;
+        candidate = next;
         mediaIndex = 0;
         TrySource();
     }
 
+    private void RejectCandidate()
+    {
+        if (candidate is { } failed) playlist.Reject(failed);
+        ShowMarquee();
+        // Keep the marquee visible briefly while rotating away from a bad file.
+        deadline = clock.Elapsed.TotalSeconds + .65;
+    }
+
     private void TrySource()
     {
-        if (candidate is not { } track || mediaIndex >= track.PlaybackFiles.Count) { ShowMarquee(); return; }
+        if (candidate is not { Song: var track } || mediaIndex >= track.PlaybackFiles.Count) { RejectCandidate(); return; }
         string path = track.PlaybackFiles[mediaIndex++];
-        var old = music;
-        music = null;
-        if (old is not null) { old.Volume = 0; old.Close(); }
-        ResetLeds();
+        CloseAttempt();
         phase = Phase.Loading;
         deadline = clock.Elapsed.TotalSeconds + 5;
         detail.Text = $"NEXT DEMO  /  {track.Name.ToUpperInvariant()}";
         var next = new MediaPlayer { Volume = 0 };
         music = next;
-        next.MediaOpened += (_, _) => { if (ReferenceEquals(music, next)) OnOpened(track, next, path); };
-        next.MediaFailed += (_, _) => { if (ReferenceEquals(music, next)) TrySource(); };
+        next.MediaOpened += (_, _) => { if (ReferenceEquals(music, next)) OnAudioOpened(track, next, path); };
+        next.MediaFailed += (_, _) =>
+        {
+            if (!ReferenceEquals(music, next)) return;
+            if (phase == Phase.Demo) RejectCandidate();
+            else TrySource();
+        };
         next.MediaEnded += (_, _) =>
         {
             if (!ReferenceEquals(music, next)) return;
-            if (phase is Phase.Loading or Phase.Seeking) TrySource();
-            else ShowMarquee();
+            if (phase == Phase.Demo) ShowMarquee();
+            else TrySource();
         };
-        if (!SongSoundtrack.Open(next, path))
-        {
-            if (music == next) TrySource();
-        }
+        if (!SongSoundtrack.Open(next, path) && music == next) TrySource();
     }
 
-    private async void OnOpened(SongItem track, MediaPlayer opened, string path)
+    private void OnAudioOpened(SongItem track, MediaPlayer opened, string path)
     {
         if (phase != Phase.Loading) return;
         if (!SongSoundtrack.Usable(opened)) { TrySource(); return; }
-        phase = Phase.Analyzing;
         double duration = opened.NaturalDuration.TimeSpan.TotalSeconds;
+        readyPicture = SongSoundtrack.Picture(opened);
+        if (candidate is not { RequiresVideo: true } || readyPicture is not null)
+        {
+            PrepareDemo(track, opened, path, duration);
+            return;
+        }
+
+        // A silent MP4 may use a separate audio file. Confirm its actual video stream
+        // before starting the demo, rather than showing an audio-only entry in the video rotation.
+        if (track.VideoPath is not { } videoPath || string.Equals(path, videoPath, StringComparison.OrdinalIgnoreCase))
+        {
+            RejectCandidate();
+            return;
+        }
+        phase = Phase.VideoLoading;
+        deadline = clock.Elapsed.TotalSeconds + 5;
+        var alternate = new MediaPlayer { IsMuted = true, Volume = 0 };
+        silentVideo = alternate;
+        alternate.MediaOpened += (_, _) =>
+        {
+            if (phase != Phase.VideoLoading || !ReferenceEquals(silentVideo, alternate) || !ReferenceEquals(music, opened)) return;
+            readyPicture = SongSoundtrack.Picture(alternate);
+            if (readyPicture is null || !alternate.NaturalDuration.HasTimeSpan)
+            {
+                RejectCandidate();
+                return;
+            }
+            PrepareDemo(track, opened, path, Math.Min(duration, alternate.NaturalDuration.TimeSpan.TotalSeconds));
+        };
+        alternate.MediaFailed += (_, _) => { if (ReferenceEquals(silentVideo, alternate)) RejectCandidate(); };
+        alternate.MediaEnded += (_, _) =>
+        {
+            if (!ReferenceEquals(silentVideo, alternate)) return;
+            if (phase == Phase.Demo && lastPosition >= (segment?.End ?? 0) - .45) ShowMarquee();
+            else RejectCandidate();
+        };
+        if (!SongSoundtrack.Open(alternate, videoPath) && silentVideo == alternate) RejectCandidate();
+    }
+
+    private async void PrepareDemo(SongItem track, MediaPlayer opened, string path, double duration)
+    {
+        phase = Phase.Analyzing;
         if (MusicLeds && SystemParameters.ClientAreaAnimation) ledReader.Begin(path, duration);
         var tempo = await SongSoundtrack.TempoFor(track, path, 2);
         if (phase != Phase.Analyzing || music != opened) return;
@@ -281,9 +335,8 @@ internal sealed class AttractPresentation
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException) { }
         }
-        var preview = new AttractPreview(track.PreviewStart ?? standard.Start, track.PreviewLength ?? standard.Length);
-        segment = AttractSegment.Select(duration, preview, chart.Steps);
-        if (segment is not { } excerpt) { ShowMarquee(); return; }
+        segment = AttractSegment.Select(duration, AttractPreview.ForDemo(track, standard), chart.Steps);
+        if (segment is not { } excerpt) { RejectCandidate(); return; }
         beatMap = chart.BeatMap ?? new MascotBeat(chart.Bpm);
         autoplay = new AttractAutoplay(excerpt);
         autoplay.Round.Judged += (judge, hold) => deck.Judged(judge, hold, StreakEffects, clock.Elapsed.TotalSeconds);
@@ -291,36 +344,46 @@ internal sealed class AttractPresentation
         song.Text = $"DEMO {index + 1:00}  /  {track.Name.ToUpperInvariant()}";
         phase = Phase.Seeking;
         deadline = clock.Elapsed.TotalSeconds + 2.5;
-        opened.Position = TimeSpan.FromSeconds(excerpt.Start);
+        var start = TimeSpan.FromSeconds(excerpt.Start);
+        opened.Position = start;
+        if (silentVideo is { } alternate)
+        {
+            alternate.Position = start;
+            alternate.Play();
+        }
         opened.Play();
     }
 
     private void BeginDemo(double now, double position)
     {
-        if (music is null || segment is null || candidate is null) return;
+        if (music is null || segment is null || candidate is not { Song: var track }) return;
         phase = Phase.Demo;
         deadline = now + segment.End - position + 1.2;
         nextPicture = now + 5;
+        nextVideoSync = now + 1.2;
         pictureIndex = 0;
         lastPosition = Math.Max(segment.Start, position);
         scroll.Reset();
         Array.Clear(lamps);
         marquee.Visibility = Visibility.Collapsed;
         deck.View.Visibility = songPlaque.Visibility = Visibility.Visible;
-        picture.Source = ImageFor(candidate.ImagePath ?? candidate.BackgroundImages.FirstOrDefault());
-        soundtrackPicture.Source = SongSoundtrack.Picture(music);
-        soundtrackPicture.Visibility = soundtrackPicture.Source is null ? Visibility.Collapsed : Visibility.Visible;
-        if (soundtrackPicture.Source is null && candidate.VideoPath is { } path)
-        {
-            video.Visibility = Visibility.Visible;
-            video.Source = new Uri(path, UriKind.Absolute);
-            video.Play();
-        }
+        soundtrackPicture.Source = readyPicture;
+        soundtrackPicture.Visibility = readyPicture is null ? Visibility.Collapsed : Visibility.Visible;
+        picture.Source = readyPicture is null ? ImageFor(track.ImagePath ?? track.BackgroundImages.FirstOrDefault()) : null;
+        ApplyDemoFade(segment, lastPosition);
+    }
+
+    private void ApplyDemoFade(AttractSegment segment, double position)
+    {
+        double fade = Math.Min(Math.Clamp((position - segment.Start) / .30, 0, 1),
+            Math.Clamp((segment.End - position) / .45, 0, 1));
+        if (music is not null) music.Volume = settings.Volume / 100d * fade;
+        mediaFrame.Opacity = deck.View.Opacity = SystemParameters.ClientAreaAnimation ? fade : 1;
     }
 
     private void RefreshPicture(double now)
     {
-        if (now < nextPicture || video.IsVisible || soundtrackPicture.IsVisible || candidate is not { } track || track.BackgroundImages.Count == 0) return;
+        if (now < nextPicture || soundtrackPicture.IsVisible || candidate is not { Song: var track } || track.BackgroundImages.Count == 0) return;
         picture.Source = ImageFor(track.BackgroundImages[pictureIndex++ % track.BackgroundImages.Count]);
         nextPicture = now + 5;
     }
@@ -332,21 +395,26 @@ internal sealed class AttractPresentation
         ledBars.Paint(0, 0, false);
     }
 
-    private void CloseMedia()
+    private void CloseAttempt()
     {
         ResetLeds();
+        readyPicture = null;
         soundtrackPicture.Source = null;
         soundtrackPicture.Visibility = Visibility.Collapsed;
-        var old = music;
-        music = null;
-        if (old is not null)
+        var oldMusic = music;
+        var oldVideo = silentVideo;
+        music = silentVideo = null;
+        if (oldMusic is not null)
         {
-            old.Volume = 0;
-            old.Close();
+            oldMusic.Volume = 0;
+            oldMusic.Close();
         }
-        video.Close();
-        video.Source = null;
-        video.Visibility = Visibility.Collapsed;
+        oldVideo?.Close();
+    }
+
+    private void CloseMedia()
+    {
+        CloseAttempt();
         danceMascot.View.Visibility = Visibility.Collapsed;
         beatMap = null;
         candidate = null;

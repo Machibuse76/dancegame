@@ -82,11 +82,14 @@ public partial class MainWindow : Window
         public double FirstBeatSeconds { get; set; } = double.NaN;
         public double? PreviewStartSeconds { get; set; }
         public double? PreviewLengthSeconds { get; set; }
+        public double? AttractStartSeconds { get; set; }
+        public double? AttractLengthSeconds { get; set; }
     }
 
     public MainWindow()
     {
         InitializeComponent();
+        InitializeScreenFades();
         Field.Children.Insert(Field.Children.IndexOf(Notes), streakBurst);
         InitializeSongWheel();
         InitializeChartRadar();
@@ -222,7 +225,9 @@ public partial class MainWindow : Window
             ConfiguredBpm = double.IsFinite(config.Bpm),
             ConfiguredFirstBeat = double.IsFinite(config.FirstBeatSeconds),
             PreviewStart = config.PreviewStartSeconds,
-            PreviewLength = config.PreviewLengthSeconds
+            PreviewLength = config.PreviewLengthSeconds,
+            AttractStart = config.AttractStartSeconds,
+            AttractLength = config.AttractLengthSeconds
         };
     }
 

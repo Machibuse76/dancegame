@@ -538,4 +538,55 @@ Test("tempo analysis measures the beat grid and rejects silence", () =>
         Check(estimate is { } phase && Math.Abs(phase.FirstBeat - .31) < .04);
     }
 });
+Test("song tables persist ten ranked scores and never replace earlier exact ties", () =>
+{
+    string path = Path.Combine(Path.GetTempPath(), $"song-table-{Guid.NewGuid():N}", "scores.json");
+    try
+    {
+        var board = new SongLeaderboard(path);
+        string key = SongLeaderboard.Key("/Assets/Songs/Neon/song.mp3", Showcase.Charts[0]);
+        string expert = SongLeaderboard.Key("/Assets/Songs/Neon/song.mp3", Showcase.Charts[2]);
+        Check(key != expert && SongLeaderboard.Key("/Assets/Songs/Other/song.mp3", Showcase.Charts[0]) != key);
+        board.ImportBest(key, new("Neon", "Basic", "OLD", 700, 20, true, false, "AA"));
+        for (int n = 1; n <= 9; n++) board.Enter(key, new("Basic", n * 90, 8, true, false, "A"), "ABC");
+        var again = new SongLeaderboard(path);
+        Check(again.Rows(key).Count == 10 && again.Rows(key)[0].Score == 810 && again.Rows(expert).Count == 0);
+        Check(again.Rows(key).Any(r => r.Initials == "OLD" && r.Score == 700));
+        Check(again.Enter(key, new("Basic", 90, 7, true, false), "NEW") == 0);
+        Check(again.Enter(key, new("Basic", 999, 7, false, false), "FAIL") == 0);
+        Check(again.Enter(expert, new("Expert", 125, 7, true, true, "AAA"), " p!2") == 1);
+        Check(new SongLeaderboard(path).Rows(expert)[0] is { Initials: "P2", FullCombo: true });
+        var practice = new Chart("Basic", 0, 90, []);
+        Check(SongLeaderboard.Key("/Assets/Songs/P/song.mp3", practice) ==
+            SongLeaderboard.Key("/Assets/Songs/P/song.mp3", practice with { Bpm = 120 }));
+    }
+    finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, true); }
+});
+Test("simultaneous players qualify against the same top-ten cutoff", () =>
+{
+    string path = Path.Combine(Path.GetTempPath(), $"song-tie-{Guid.NewGuid():N}.json");
+    try
+    {
+        var board = new SongLeaderboard(path);
+        for (int n = 0; n < 9; n++) board.Enter("chart", new("Basic", 500 + n, 1, true, false), "A");
+        Check(board.Qualifying("chart", [(1, 400), (0, 400)]).SetEquals([0]));
+        Check(board.Qualifying("chart", [(0, 400), (1, 900)]).SetEquals([1]));
+        Check(board.Qualifying("chart", [(0, 900), (1, 800)]).SetEquals([0, 1]));
+    }
+    finally { File.Delete(path); }
+});
+Test("pad initials editor wraps letters and keeps its cursor in three slots", () =>
+{
+    var editor = new ScoreInitialEntry("AA9");
+    editor.Move(-1);
+    Check(editor.Cursor == 0);
+    editor.Rotate(-1);
+    Check(editor.Character(0) == ' ');
+    editor.Move(1);
+    editor.Rotate(1);
+    editor.Move(1);
+    editor.Move(1);
+    editor.Rotate(1);
+    Check(editor.Cursor == 2 && editor.Character(2) == ' ' && editor.Initials == "B");
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

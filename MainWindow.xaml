@@ -211,6 +211,8 @@
         <Border BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,2" Background="{StaticResource Steel}" Margin="0,0,0,5" Padding="14,7">
           <DockPanel>
             <TextBlock x:Name="TrackIndex" DockPanel.Dock="Right" Text="01 / 01" Foreground="#D5FF83" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+            <Button DockPanel.Dock="Right" Content="SCORES" Padding="8,2" Margin="0,0,8,0" FontSize="12"
+                    Click="OnSongScoresClick" ToolTip="Song high scores (F4)"/>
             <TextBlock Text="✦  SONG WHEEL" Foreground="#FFF1AE" Effect="{StaticResource PanelShadow}" FontFamily="{StaticResource ComicFont}"
                        FontSize="23" FontWeight="Black" FontStyle="Italic"/>
           </DockPanel>
@@ -417,7 +419,10 @@
           <TextBlock x:Name="ResultsScore" FontSize="24" FontWeight="Bold" TextAlignment="Center"/>
           <TextBlock x:Name="ResultsJudges" FontSize="16" Foreground="#CBD5F9" TextAlignment="Center"
                      TextWrapping="Wrap" Margin="0,12,0,18"/>
-          <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" HorizontalAlignment="Center" Click="OnBackClick"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button Content="HIGH SCORES" Margin="0,0,8,0" Click="OnSongScoresClick"/>
+            <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" Click="OnBackClick"/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>
@@ -432,6 +437,40 @@
           <TextBlock x:Name="PadOptionsTitle" Text="CABINET OPTIONS" FontSize="27" FontWeight="Black" Margin="0,0,0,12"/>
           <TextBlock x:Name="PadHelp" Foreground="#D0ECFF" FontSize="16" TextWrapping="Wrap" Margin="0,0,0,12"/>
           <ListBox x:Name="PadOptionList" MaxHeight="315" AutomationProperties.Name="Cabinet options"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="ScoreOverlay" Visibility="Collapsed" Background="#F21B102F">
+      <Border Background="{StaticResource Steel}" BorderBrush="#FFD962" BorderThickness="3" CornerRadius="18"
+              Padding="18,10" Width="550" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock x:Name="BoardTitle" Text="SONG HIGH SCORES" FontFamily="{StaticResource ComicFont}" FontStyle="Italic"
+                     FontSize="31" FontWeight="Black" Foreground="#FFE274" HorizontalAlignment="Center" Effect="{StaticResource PanelShadow}"/>
+          <TextBlock x:Name="BoardSong" FontSize="19" FontWeight="Bold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <DockPanel Margin="0,3,0,3">
+            <Button DockPanel.Dock="Left" x:Name="BoardPrevious" Content="◀" Padding="7,1" Click="OnScorePrevious"/>
+            <Button DockPanel.Dock="Right" x:Name="BoardNext" Content="▶" Padding="7,1" Click="OnScoreNext"/>
+            <TextBlock x:Name="BoardChart" Style="{StaticResource Caption}" TextAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <StackPanel x:Name="BoardRows" Margin="20,3,0,3"/>
+          <StackPanel x:Name="InitialsEditor" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,3,0,1">
+            <Button Content="▲" Padding="11,1" Click="OnScoreUp" HorizontalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock x:Name="BoardLetter1" Width="55" Margin="3" FontSize="40" FontFamily="{StaticResource ComicFont}"
+                         FontWeight="Black" TextAlignment="Center"/>
+              <TextBlock x:Name="BoardLetter2" Width="55" Margin="3" FontSize="40" FontFamily="{StaticResource ComicFont}"
+                         FontWeight="Black" TextAlignment="Center"/>
+              <TextBlock x:Name="BoardLetter3" Width="55" Margin="3" FontSize="40" FontFamily="{StaticResource ComicFont}"
+                         FontWeight="Black" TextAlignment="Center"/>
+            </StackPanel>
+            <Button Content="▼" Padding="11,1" Click="OnScoreDown" HorizontalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock x:Name="BoardStatus" Foreground="#FFE274" FontWeight="Bold" FontSize="15" TextAlignment="Center" Margin="0,2"/>
+          <TextBlock x:Name="BoardHelp" Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,2,0,5"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="BoardSkip" Content="SKIP" Padding="9,3" Click="OnScoreSkip" Margin="0,0,8,0"/>
+            <Button x:Name="BoardAccept" Content="BACK" Padding="12,3" Click="OnScoreAccept"/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>

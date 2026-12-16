@@ -77,6 +77,7 @@ internal sealed class AttractPresentation
     private double deadline, nextPicture, lastPosition;
     public Grid View { get; } = new() { ClipToBounds = true };
     public bool Running => phase != Phase.Off;
+    public bool StreakEffects { get; set; } = true;
 
     public AttractPresentation(AttractSettings settings, ImageSource mascot)
     {
@@ -262,7 +263,7 @@ internal sealed class AttractPresentation
         segment = AttractSegment.Select(duration, preview, chart.Steps);
         if (segment is not { } excerpt) { ShowMarquee(); return; }
         autoplay = new AttractAutoplay(excerpt);
-        autoplay.Round.Judged += (judge, hold) => deck.Judged(judge, hold, true, clock.Elapsed.TotalSeconds);
+        autoplay.Round.Judged += (judge, hold) => deck.Judged(judge, hold, StreakEffects, clock.Elapsed.TotalSeconds);
         deck.Begin(autoplay.Round, chart.Label);
         song.Text = $"DEMO {index + 1:00}  /  {track.Name.ToUpperInvariant()}";
         phase = Phase.Seeking;

@@ -16,7 +16,7 @@ public partial class MainWindow : Window
 {
     private const string MenuControls = "↑ ↓ MUSIC   /   ← → CHART   /   ENTER OR HOLD → START   /   HOLD ← OPTIONS";
     private const string StageControls = "← ↓ ↑ → STEP   /   HOLD THROUGH THE TAIL   /   ESC OR HOLD ← BETWEEN NOTES TO LEAVE";
-    private const string ResultsControls = "HOLD ← OR → TRACK SELECT   ·   ENTER / START OR ESC / BACK ALSO WORKS";
+    private const string ResultsControls = "HOLD ← HIGH SCORES  /  HOLD → NEXT  /  ENTER CONTINUE";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
     private static readonly double[] Angles = [-90, 180, 0, 90];
 
@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         public RotateTransform Rotation { get; } = new();
         public TranslateTransform Motion { get; } = new();
         public HoldTrail? Tail { get; init; }
+        public StreakArrowTrail? StreakTrail;
     }
     private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
     private readonly bool[] receptorLit = new bool[4];
@@ -456,6 +457,8 @@ public partial class MainWindow : Window
         }
 
         retired.Clear();
+        int effectTier = streakEffects && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
+        double wallTime = interfaceClock.Elapsed.TotalSeconds;
         double line = lanes.Target;
         double size = lanes.ArrowSize;
         foreach (var (s, visual) in visible)
@@ -463,6 +466,7 @@ public partial class MainWindow : Window
             if (s.State == StepState.Done)
             {
                 Notes.Children.Remove(visual.Head);
+                if (visual.StreakTrail is { } trail) Notes.Children.Remove(trail);
                 if (visual.Tail is not null) Notes.Children.Remove(visual.Tail);
                 retired.Add(s);
                 continue;
@@ -470,6 +474,8 @@ public partial class MainWindow : Window
             double center = s.State == StepState.Holding ? line : lanes.NoteCenter(s.Note.Time - now, approach);
             // Per-frame motion only changes render transforms; no layout invalidation.
             visual.Motion.Y = center - size / 2;
+            StreakArrowTrail.Update(Notes, ref visual.StreakTrail, visual.Head, visual.Motion,
+                visual.Lane, effectTier, wallTime, s.Note.Time);
             if (visual.Tail is not null && s.Note.Tail is { } end)
             {
                 visual.Tail.Paint(visual.Head, center, lanes.NoteCenter(end - now, approach),
@@ -485,7 +491,9 @@ public partial class MainWindow : Window
         visual.Head.Width = visual.Head.Height = size;
         visual.Rotation.Angle = Angles[visual.Lane];
         visual.Rotation.CenterX = visual.Rotation.CenterY = size / 2;
-        Canvas.SetLeft(visual.Head, stageViewport.NoteLeft(visual.Lane));
+        double left = stageViewport.NoteLeft(visual.Lane);
+        Canvas.SetLeft(visual.Head, left);
+        visual.StreakTrail?.Resize(size, left);
         if (visual.Tail is { } tail)
         {
             tail.Width = size;
@@ -581,15 +589,22 @@ public partial class MainWindow : Window
             return;
         }
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        if (e.Key == Key.F4 && !e.IsRepeat)
+        {
+            if (!ScoreOverlay.IsVisible) OpenSongScores();
+            else if (scoreEntry is null) CloseScoreScreen(save: false);
+            e.Handled = true; return;
+        }
         if (e.Key == Key.F3 && Menu.IsVisible && !e.IsRepeat) { StartAttract(); e.Handled = true; return; }
-        if (e.Key == Key.F2 && Menu.IsVisible && !PadOptions.IsVisible && !e.IsRepeat) { ToggleDuo(); e.Handled = true; return; }
+        if (e.Key == Key.F2 && Menu.IsVisible && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !e.IsRepeat) { ToggleDuo(); e.Handled = true; return; }
         if (e.Key == Key.F11) { ToggleWindow(); e.Handled = true; return; }
         if (e.Key == Key.Q) { Close(); e.Handled = true; return; }
         if (e.Key == Key.Escape)
         {
             if (!e.IsRepeat)
             {
-                if (pairing) EndPairing(false);
+                if (ScoreOverlay.IsVisible) CloseScoreScreen(save: false);
+                else if (pairing) EndPairing(false);
                 else if (calibratingTiming) calibration.Cancel();
                 else if (initialsPlayer >= 0) EndInitials(false);
                 else if (calibrating) EndCalibration(false);
@@ -622,7 +637,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Menu.IsVisible && !PadOptions.IsVisible && practice && selectedSong?.IsDemo == false)
+        if (Menu.IsVisible && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && practice && selectedSong?.IsDemo == false)
         {
             switch (e.Key)
             {
@@ -780,7 +795,7 @@ public partial class MainWindow : Window
             CapturePad(devices, backEdge || (calibrateMayCancel && startEdge));
             return;
         }
-        if (Menu.IsVisible && !PadOptions.IsVisible && !RawMapped && !calibratingTiming && mask == 0 && UiMask == 0 && !selected.Start && !selected.Back)
+        if (Menu.IsVisible && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !RawMapped && !calibratingTiming && mask == 0 && UiMask == 0 && !selected.Start && !selected.Back)
         {
             var unknown = devices.FirstOrDefault(d => !GenericMapped(d) && d.Down.Any(code => code <= 32));
             if (unknown is not null)
@@ -813,7 +828,8 @@ public partial class MainWindow : Window
         else if (action != FloorAction.None)
         {
             int lane = (int)action - (int)FloorAction.Left;
-            if (confirmingExit)
+            if (ScoreOverlay.IsVisible) NavigateScoreScreen(lane);
+            else if (confirmingExit)
             {
                 if (action == FloorAction.Left) ResumeStage();
                 else if (action == FloorAction.Right) ToMenu();
@@ -826,6 +842,7 @@ public partial class MainWindow : Window
     private void ActivateSelection()
     {
         if (calibrating || pairing || calibratingTiming) return;
+        if (ScoreOverlay.IsVisible) { CloseScoreScreen(save: true); return; }
         if (initialsPlayer >= 0) { EndInitials(true); return; }
         if (confirmingExit) ToMenu();
         else if (PadOptions.IsVisible) ChooseOption();
@@ -835,12 +852,13 @@ public partial class MainWindow : Window
 
     private void BackSelection()
     {
+        if (ScoreOverlay.IsVisible) { CloseScoreScreen(save: false); return; }
         if (pairing) { EndPairing(false); return; }
         if (calibratingTiming) { calibration.Cancel(); return; }
         if (initialsPlayer >= 0) { EndInitials(false); return; }
         if (confirmingExit) ResumeStage();
         else if (PadOptions.IsVisible) CloseOptions();
-        else if (Results.IsVisible) AdvanceFromResults();
+        else if (Results.IsVisible) OpenSongScores();
         else if (Menu.IsVisible) OpenOptions();
     }
 
@@ -933,7 +951,8 @@ public partial class MainWindow : Window
             "Run attract demo now",
             $"Idle attract loop   •   {(attractSettings.Enabled ? "ON" : "OFF")}",
             attractSettings.Volume == 0 ? "Attract volume   •   MUTE" : $"Attract volume   •   {attractSettings.Volume}%",
-            "Exit game"
+            "Exit game",
+            "Song high scores"
         };
         PadOptionList.SelectedIndex = row;
         PadOptionList.ScrollIntoView(PadOptionList.SelectedItem);
@@ -945,7 +964,7 @@ public partial class MainWindow : Window
         int row = Math.Max(0, PadOptionList.SelectedIndex);
         if (lane is 1 or 2)
         {
-            PadOptionList.SelectedIndex = Math.Clamp(row + (lane == 1 ? 1 : -1), 0, PadOptionList.Items.Count - 1);
+            PadOptionList.SelectedIndex = SongWheelRules.Wrap(row + (lane == 1 ? 1 : -1), PadOptionList.Items.Count);
             PadOptionList.ScrollIntoView(PadOptionList.SelectedItem);
             return;
         }
@@ -1012,6 +1031,7 @@ public partial class MainWindow : Window
             case OptionAttractEnabled: attractSettings.Enabled = !attractSettings.Enabled; attractSettings.Save(); UpdateOptions(OptionAttractEnabled); break;
             case OptionAttractVolume: attractSettings.Volume = attractSettings.Volume == 0 ? 30 : 0; attractSettings.Save(); UpdateOptions(OptionAttractVolume); break;
             case OptionQuit: Close(); break;
+            case OptionLeaderboard: OpenSongScores(); break;
         }
     }
 
@@ -1235,6 +1255,7 @@ public partial class MainWindow : Window
         Results.Visibility = Visibility.Visible;
         Footer.Text = ResultsControls;
         announcer.Play(callouts.Result(overallFailed));
+        StartHighScorePrompts();
     }
 
     private void StopStage()
@@ -1264,6 +1285,10 @@ public partial class MainWindow : Window
     {
         if (!keepSet) arcade = null;
         StopStage();
+        ScoreOverlay.Visibility = Visibility.Collapsed;
+        qualifyingScores.Clear();
+        scoreEntry = null;
+        scoreLetters = null;
         CloseOptions();
         Results.Visibility = Visibility.Collapsed;
         Menu.Visibility = Visibility.Visible;

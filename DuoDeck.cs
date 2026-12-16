@@ -53,6 +53,7 @@ internal sealed class DuoDeck
         public required RotateTransform Rotation { get; init; }
         public TranslateTransform Motion { get; } = new();
         public HoldTrail? Tail { get; init; }
+        public StreakArrowTrail? StreakTrail;
     }
 
     public DuoDeck(int playerNumber, string? caption = null)
@@ -154,6 +155,7 @@ internal sealed class DuoDeck
         if (round is null || !layout.Ready || failed) return;
         if (wallTime >= feedbackUntil) feedback.Text = "";
         bool active = showStreakEffects && streak.Tier > 0;
+        int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
         double elapsed = wallTime - cueAt;
         cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
         rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;
@@ -181,12 +183,15 @@ internal sealed class DuoDeck
             if (step.State == StepState.Done)
             {
                 notes.Children.Remove(visual.Head);
+                if (visual.StreakTrail is { } trail) notes.Children.Remove(trail);
                 if (visual.Tail is { } tail) notes.Children.Remove(tail);
                 expired.Add(step);
                 continue;
             }
             double center = step.State == StepState.Holding ? layout.Target : layout.NoteCenter(step.Note.Time - visualTime, approach);
             visual.Motion.Y = center - layout.ArrowSize / 2;
+            StreakArrowTrail.Update(notes, ref visual.StreakTrail, visual.Head, visual.Motion,
+                step.Note.Lane, effectTier, wallTime, step.Note.Time);
             if (visual.Tail is { } ribbon && step.Note.Tail is { } end)
                 ribbon.Paint(visual.Head, center, layout.NoteCenter(end - visualTime, approach),
                     step.State == StepState.Holding, visualTime);
@@ -266,7 +271,9 @@ internal sealed class DuoDeck
         double size = layout.ArrowSize;
         note.Head.Width = note.Head.Height = size;
         note.Rotation.CenterX = note.Rotation.CenterY = size / 2;
-        Canvas.SetLeft(note.Head, layout.Center(lane) - size / 2);
+        double left = layout.Center(lane) - size / 2;
+        Canvas.SetLeft(note.Head, left);
+        note.StreakTrail?.Resize(size, left);
         if (note.Tail is not { } tail) return;
         tail.Width = size;
         tail.Height = layout.Height;

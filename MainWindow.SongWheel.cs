@@ -27,7 +27,7 @@ public partial class MainWindow
     }
 
     private bool TrackSelectOpen => Menu.IsVisible && !inStage && !Attract.IsVisible && !awaitAttractNeutral &&
-        !PadOptions.IsVisible && !calibrating && !pairing && !calibratingTiming;
+        !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !calibrating && !pairing && !calibratingTiming;
 
     private bool CanJoin => IsActive && TrackSelectOpen && !duo && arcade is null;
 
@@ -132,7 +132,7 @@ public partial class MainWindow
     private void PreviewSong()
     {
         if (selectedSong is { } song && Menu.IsVisible && !inStage && !Results.IsVisible &&
-            !Attract.IsVisible && !PadOptions.IsVisible && !calibratingTiming && !calibrating && IsActive)
+            !Attract.IsVisible && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !calibratingTiming && !calibrating && IsActive)
             preview.Queue(song, hookTags, new(song.PreviewStart, song.PreviewLength), interfaceClock.Elapsed.TotalSeconds);
         else preview.Stop();
     }

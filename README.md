@@ -11,7 +11,7 @@ A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and ti
 3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail. Wide hold tails sparkle as they approach and brighten while held. Turning off Windows animations leaves a static glow and sparkle pattern.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
-Hits build your streak. The rails light up and a short banner appears at **10, 25, 50, and 100**. A miss clears the effect and starts the streak over. Toggle **Streak effects** in Cabinet Options to keep the counter without the light or pop-up. The effects don't change scoring.
+Hits build your streak. During an active streak, scrolling arrows shimmer and leave lane-colored echoes (disabled if Windows animations are off). The rails light up and a short banner appears at **10, 25, 50, and 100**. A miss clears the effect and starts the streak over. Toggle **Streak effects** in Cabinet Options to keep the counter without the light or pop-up. The effects don't change scoring.
 
 For a visual smoke test on Windows, play a track with a looping MP4 (and one that cycles images), cross a streak threshold, then miss. The video may change, but the lane boundaries and receptors should stay put. Turning streak effects off shouldn't change the track, note positions, or scoring.
 
@@ -38,6 +38,8 @@ At Track Select on a new session, step on the second detected controller to join
 
 For two USB game controllers, connect both and start with **2P input → AUTO**. The game selects two distinct controller slots from one input API to avoid counting the same pad twice. Pad-to-join uses two distinct devices discovered on the same controller interface. If Auto picks the wrong interface, use **XInput** or **USB Game Controllers**. **Swap pad assignments** flips the two sides. For two mats that both emulate the arrow keys, choose **Assign two USB keyboard pads** and step on each in turn. These Raw Input assignments last until the app closes and can be redone after unplugging. A legacy pad that sends plain numbered buttons can be mapped via **Map USB pad panels**; equivalent ports are mapped separately. Opposing-direction jumps still depend on the pad's hardware reporting both panels at once.
 
+For **GAMR Play Pads**, connect both over USB and set each to Rhythm mode. Use **USB Game Controllers** and map each pad separately; they are gamepads, not keyboard pads. See the [GAMR Windows USB guide](https://support.getgamr.com/support/solutions/articles/68000042280-stepmania-on-a-windows-pc-or-laptop-via-usb-cable). Then try both pads independently and test an opposite-panel jump on each.
+
 This is two-player versus, not one-player Double or Pump's separate five-panel play style.
 
 ## Cabinet session, calibration and records
@@ -46,7 +48,8 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 - **Scroll speed:** 0.5× to 3× changes arrow travel only. Song tempo and hit windows are unchanged. Judgments show early/late when the timing error is at least 25 ms.
 - **Neon Circuit:** The included original track now has three authored Basic, Difficult and Expert charts; MP3s without charts still use practice patterns.
 - **Three-song arcade set:** Enable it in Cabinet Options, then play three stages and choose each song between rounds. A failed round still counts toward the set. Final results add up each player's scores.
-- **Local records:** Cabinet Options lets players enter initials with the pad. Best score, clear and full-combo markers are saved per exact chart on this Windows account. The track picker shows the local best where an authored chart is available.
+- **Song high scores:** Clear a chart and place in its local top 10 to enter initials. Use ↑/↓ to change the letter, ←/→ to move, hold → to save, or hold ← to skip. Both players can qualify in versus and enter initials in turn. The cabinet stores a separate table for each song and chart; practice difficulties have their own tables, and existing single best clears are carried forward when their chart matches.
+- **View a table:** Press **F4**, click **Scores**, or from the song wheel hold ← for Cabinet Options, tap ↑ to wrap to **Song high scores**, then hold →. From results, hold ← for scores or hold → to continue. In the table, tap ←/→ to look through the song’s charts. No demo scores are recorded.
 - After 35 seconds idle at Track Select, **Attract Mode** alternates the cabinet marquee with autoplay excerpts from the song library. **F3** or **Run attract demo now** starts it immediately. Tap a panel, press a key, or click the screen to stop the demo and return to Track Select without starting a game.
 
 ## Attract Mode excerpts

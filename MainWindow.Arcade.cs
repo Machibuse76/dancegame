@@ -9,7 +9,7 @@ public partial class MainWindow
     private const int OptionPlayers = 9, OptionInput = 10, OptionSwap = 11, OptionPair = 12,
         OptionCalibrate = 13, OptionOffset = 14, OptionSpeed = 15, OptionSet = 16,
         OptionP1Initials = 17, OptionP2Initials = 18, OptionShowAttract = 19, OptionAttractEnabled = 20,
-        OptionAttractVolume = 21, OptionQuit = 22;
+        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 23;
     private readonly TimingSettings timing = TimingSettings.Load();
     private readonly CalibrationPanel calibration = new();
     private RawKeyboardPads? rawKeyboardPads;
@@ -117,12 +117,18 @@ public partial class MainWindow
 
     private void RefreshRecord()
     {
-        if (selectedSong is null || practice || SelectedChart is not Chart current)
+        if (selectedSong is null || SelectedChart is not Chart current)
         {
             BestOnMenu.Text = "";
             return;
         }
-        var best = records.Get(ScoreStore.ChartKey(selectedSong.FilePath, current));
+        if (leaderboard.Rows(BoardFor(current)).FirstOrDefault() is { } ranked)
+        {
+            BestOnMenu.Text = $"TOP SCORE  {ranked.Initials}  {ranked.Score:0000000}" +
+                (ranked.Grade is { } rankGrade ? $"  /  {rankGrade}" : "") + (ranked.FullCombo ? "  /  FULL COMBO" : "");
+            return;
+        }
+        var best = practice ? null : records.Get(ScoreStore.ChartKey(selectedSong.FilePath, current));
         BestOnMenu.Text = best is null ? "" : $"LOCAL BEST  {best.Initials}  {best.Score:0000000}" +
             (best.Grade is { } grade ? $"  /  {grade}" : "") +
             (best.FullCombo ? "  /  FULL COMBO" : best.Cleared ? "  /  CLEAR" : "");
@@ -303,7 +309,8 @@ public partial class MainWindow
         else if (action != FloorAction.None)
         {
             int lane = (int)action - (int)FloorAction.Left;
-            if (confirmingExit)
+            if (ScoreOverlay.IsVisible) NavigateScoreScreen(lane);
+            else if (confirmingExit)
             {
                 if (lane == 0) ResumeStage();
                 else if (lane == 3) ToMenu();
@@ -483,13 +490,11 @@ public partial class MainWindow
         if (selectedSong is null) return "";
         var first = PlayerResult(r, failed, chart1);
         ArcadePlayerResult? second = r2 is null ? null : PlayerResult(r2, r2.Failed, chart2 ?? "CHART");
-        if (chartKey1 is { } key) records.Submit(key, selectedSong.Name, first, initials[0]);
-        bool saved = records.LastSaveSucceeded;
-        if (second is not null && chartKey2 is { } key2) records.Submit(key2, selectedSong.Name, second, initials[1]);
+        QueueLeaderboard(first, second);
         string local = "";
         if (chartKey1 is { } recordKey && records.Get(recordKey) is { } best)
             local = $"\nLOCAL BEST   {best.Initials} {best.Score:0000000}";
-        if (!saved || !records.LastSaveSucceeded) local += "\nLocal records couldn't be saved.";
+        if (!records.LastSaveSucceeded || !leaderboard.LastSaveSucceeded) local += "\nLocal records couldn't be saved.";
         if (arcade is { Completed: false } set)
         {
             set.Record(selectedSong.Name, second is null ? [first] : [first, second]);
@@ -550,7 +555,7 @@ public partial class MainWindow
 
     private void StartAttract()
     {
-        if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible) return;
+        if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
         CloseOptions();
         announcer.Stop();
         preview.Stop();
@@ -561,6 +566,7 @@ public partial class MainWindow
         ScreenSub.Text = "AUTOPLAY SONG DEMOS";
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
+        attractDemo.StreakEffects = streakEffects;
         attractDemo.Start(librarySongs);
     }
 
@@ -586,7 +592,7 @@ public partial class MainWindow
             attractDemo.Tick();
             return;
         }
-        if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || PadOptions.IsVisible ||
+        if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || PadOptions.IsVisible || ScoreOverlay.IsVisible ||
             calibratingTiming || arcade is not null || awaitAttractNeutral) return;
         if (interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
     }

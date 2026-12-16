@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         Field.Children.Insert(Field.Children.IndexOf(Notes), streakBurst);
         InitializeSongWheel();
         InitializeArcade();
+        InitializeCabinetShow();
         Footer.Text = MenuControls;
         LoadBindings();
         LoadAnnouncerVolume();
@@ -119,6 +120,7 @@ public partial class MainWindow : Window
                     if (secondRound is { Failed: false } two) two.Release(i, JudgeNow());
                 }
             preview.Stop();
+            cabinetSounds.Stop();
             ClearInputs();
             secondKeys.Clear();
             secondPhysical = 0;
@@ -296,7 +298,11 @@ public partial class MainWindow : Window
         Notes.Children.Clear();
         Menu.Visibility = Visibility.Collapsed;
         Stage.Visibility = Visibility.Visible;
-        ScreenTitle.Text = $"STAGE {arcade?.StageNumber ?? 1:00}";
+        ScreenTitle.Text = CabinetShow.StageTitle(arcade);
+        StageIntro.Visibility = stageMascot.View.Visibility = Visibility.Collapsed;
+        StageIntroTitle.Text = ScreenTitle.Text;
+        StageIntroTrack.Text = selectedSong.Name;
+        stageBeat = null;
         ScreenSub.Text = duoRound ? "LOCAL VERSUS   /   2 PLAYERS" : "PLAYER 01   /   SINGLE PLAY";
         ModeBadge.Text = "IN PLAY";
         Footer.Text = StageControls;
@@ -325,18 +331,26 @@ public partial class MainWindow : Window
         if (actual.Steps.Count == 0) { ShowProblem("There are no playable notes within the audio. Check the chart offset or track length."); return; }
         chartKey1 = selectedSong is null ? null : ScoreStore.ChartKey(selectedSong.FilePath, actual);
         approach = ScrollApproach(chartIndex);
+        stageBeat = actual.BeatMap ?? new MascotBeat(actual.Bpm);
         round = new Round(actual.Steps);
         round.Judged += ShowJudgement;
         SetupDuoRound();
         if (!inStage) return;
         preRoll.Restart();
         if (confirmingExit) preRoll.Stop();
-        else announcer.Play(callouts.Ready());
+        else
+        {
+            cabinetSounds.Stop();
+            cabinetSounds.Play(arcade is { IsExtraStage: true } ? CabinetCue.Extra
+                : arcade is { IsFinalStage: true } ? CabinetCue.Finale : CabinetCue.Starting);
+            announcer.Play(callouts.Ready());
+        }
     }
 
     private void Render(object? sender, EventArgs e)
     {
         announcer.Tick();
+        TickGradeReveal();
         PollPad();
         RouteSecondMenu();
         PollCalibrationCancel();
@@ -345,9 +359,10 @@ public partial class MainWindow : Window
         if (inStage && stageOpening && interfaceClock.Elapsed.TotalSeconds >= stageOpenDeadline) OpenStageSource();
         if (inStage) LightReceptors();
         if (!inStage || round is null || confirmingExit) return;
-        if (!started && preRoll.Elapsed.TotalSeconds >= 3)
+        if (!started && preRoll.Elapsed.TotalSeconds >= CabinetShow.PreRollSeconds)
         {
             Countdown.Text = "";
+            StageIntro.Visibility = Visibility.Collapsed;
             started = true;
             scrollClock.Reset();
             player.Play();
@@ -367,8 +382,8 @@ public partial class MainWindow : Window
             return;
         }
         double now = Clock();
-        if (!started) Countdown.Text = Math.Max(1, Math.Ceiling(-now)).ToString("0");
-        else
+        UpdateStageShow(now);
+        if (started)
         {
             if (AdvancePlayers(now)) { ShowResults(true); return; }
             if (feedbackUntil > 0 && now > feedbackUntil) { Feedback.Text = TimingCue.Text = ""; feedbackUntil = 0; }
@@ -379,7 +394,7 @@ public partial class MainWindow : Window
         DrawArcadeDecks(visualTime);
     }
 
-    private double Clock() => started ? player.Position.TotalSeconds : preRoll.Elapsed.TotalSeconds - 3;
+    private double Clock() => started ? player.Position.TotalSeconds : preRoll.Elapsed.TotalSeconds - CabinetShow.PreRollSeconds;
 
     private void ShowJudgement(Judge judge, bool hold)
     {
@@ -616,6 +631,7 @@ public partial class MainWindow : Window
                 else if (confirmingExit) ResumeStage();
                 else if (PadOptions.IsVisible) CloseOptions();
                 else if (inStage) OpenExitConfirm();
+                else if (Results.IsVisible) AdvanceFromResults();
                 else if (!Menu.IsVisible) ToMenu();
                 else OpenOptions();
             }
@@ -871,7 +887,9 @@ public partial class MainWindow : Window
     {
         if (confirmingExit) return;
         confirmingExit = true;
+        StageIntro.Visibility = Visibility.Collapsed;
         announcer.Stop();
+        cabinetSounds.Stop();
         exitCandidate = false;
         if (started)
         {
@@ -957,6 +975,7 @@ public partial class MainWindow : Window
             $"Idle attract loop   •   {(attractSettings.Enabled ? "ON" : "OFF")}",
             attractSettings.Volume == 0 ? "Attract volume   •   MUTE" : $"Attract volume   •   {attractSettings.Volume}%",
             "Exit game",
+            cabinetSounds.Volume == 0 ? "Cabinet sounds   •   MUTE" : $"Cabinet sounds   •   {cabinetSounds.Volume}%",
             "Song high scores"
         };
         PadOptionList.SelectedIndex = row;
@@ -988,6 +1007,7 @@ public partial class MainWindow : Window
         if (row == OptionSpeed) { timing.ScrollMultiplier = Math.Clamp(Math.Round(timing.ScrollMultiplier + delta * .1, 1), .5, 3); timing.Save(); }
         if (row == OptionSet) { arcadeOn = delta > 0; arcade = null; UpdateArcadeMenu(); }
         if (row == OptionAttractEnabled) { attractSettings.Enabled = delta > 0; attractSettings.Save(); }
+        if (row == OptionCabinetSound) cabinetSounds.SetVolume(cabinetSounds.Volume + delta * 5);
         if (row == OptionAttractVolume) { attractSettings.Volume = Math.Clamp(attractSettings.Volume + delta * 5, 0, 100); attractSettings.Save(); }
         if (practice && selectedSong?.IsDemo == false)
         {
@@ -1036,6 +1056,11 @@ public partial class MainWindow : Window
             case OptionAttractEnabled: attractSettings.Enabled = !attractSettings.Enabled; attractSettings.Save(); UpdateOptions(OptionAttractEnabled); break;
             case OptionAttractVolume: attractSettings.Volume = attractSettings.Volume == 0 ? 30 : 0; attractSettings.Save(); UpdateOptions(OptionAttractVolume); break;
             case OptionQuit: Close(); break;
+            case OptionCabinetSound:
+                cabinetSounds.SetVolume(cabinetSounds.Volume == 0 ? 35 : 0);
+                cabinetSounds.Play(CabinetCue.Wheel);
+                UpdateOptions(OptionCabinetSound);
+                break;
             case OptionLeaderboard: OpenSongScores(); break;
         }
     }
@@ -1236,36 +1261,34 @@ public partial class MainWindow : Window
         var other = duoRound ? secondRound : null;
         bool overallFailed = failed && (other?.Failed ?? true);
         string? chart2 = other is null || charts.Count == 0 ? null : charts[Math.Clamp(player2Index, 0, charts.Count - 1)].Label;
-        string recordLine = RecordStage(result, failed, other, PlayingChart.Text, chart2);
+        string firstChart = PlayingChart.Text;
+        string recordLine = RecordStage(result, failed, other, firstChart, chart2);
+        bool unlockedExtra = arcade is { IsExtraStage: true, Completed: false };
         StopStage();
         ScreenTitle.Text = "RESULTS";
         ScreenSub.Text = selectedSong?.Name.ToUpperInvariant() ?? "SINGLE PLAY";
-        ModeBadge.Text = overallFailed ? "FAILED" : "CLEAR";
-        ResultsTitle.Text = other is null ? (failed ? "STAGE FAILED" : "STAGE CLEAR") : "TWO-PLAYER RESULTS";
-        Grade.Foreground = overallFailed ? Brushes.HotPink : Brushes.GreenYellow;
-        Grade.Text = other is null ? GradeFor(result, failed) : $"{GradeFor(result, failed)}  /  {GradeFor(other, other.Failed)}";
-        if (other is null)
-        {
-            ResultsScore.Text = $"{result.Score:0000000}   /   {result.Accuracy:P1} ACCURACY";
-            int[] c = result.Counts;
-            ResultsJudges.Text = $"MARVELOUS {c[0]}  ·  PERFECT {c[1]}  ·  GREAT {c[2]}  ·  GOOD {c[3]}  ·  MISS {c[4]}\nHOLD OK {result.Holds}  ·  MAX COMBO {result.BestCombo}" + recordLine;
-        }
-        else
-        {
-            ResultsScore.Text = $"P1 {result.Score:0000000}   /   P2 {other.Score:0000000}";
-            ResultsJudges.Text = $"P1 {result.Accuracy:P1} · COMBO {result.BestCombo} · {(failed ? "FAILED" : "CLEAR")}\n"
-                + $"P2 {other.Accuracy:P1} · COMBO {other.BestCombo} · {(other.Failed ? "FAILED" : "CLEAR")}" + recordLine;
-        }
-        ResultsContinue.Content = arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
+        ModeBadge.Text = "JUDGING";
+        SetGradeCard(result, failed, first: true, firstChart);
+        GradeCard2.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
+        ResultPlayer2Column.Width = other is null ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        if (other is not null) SetGradeCard(other, other.Failed, first: false, chart2 ?? "CHART");
+        ResultsJudges.Text = recordLine.TrimStart();
+        ResultsContinue.Content = unlockedExtra ? "EXTRA STAGE  ›"
+            : arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
         Results.Visibility = Visibility.Visible;
-        Footer.Text = ResultsControls;
-        announcer.Play(callouts.Result(overallFailed));
-        StartHighScorePrompts();
+        Footer.Text = "GRADE REVEAL";
+        bool fullCombo = (!failed && result.BestCombo == result.Steps.Count) ||
+            (other is { Failed: false } && other.BestCombo == other.Steps.Count);
+        BeginGradeReveal(overallFailed, fullCombo, unlockedExtra);
     }
 
     private void StopStage()
     {
         inStage = started = confirmingExit = exitCandidate = settlingResults = false;
+        revealStarted = -1;
+        stageBeat = null;
+        StageIntro.Visibility = stageMascot.View.Visibility = Visibility.Collapsed;
+        cabinetSounds.Stop();
         announcer.Stop();
         floorMenu.Reset(UiMask);
         secondMenu.Reset(SecondMask);

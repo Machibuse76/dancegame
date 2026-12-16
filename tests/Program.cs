@@ -605,4 +605,66 @@ Test("streak milestones choose distinct effects and expire without strobing", ()
           MilestoneFrame.At(3, 1.32, true, true)!.Value.Opacity < flame.Opacity);
     Check(MilestoneFrame.EdgeWidth(280) < 28 && MilestoneFrame.EdgeWidth(1200) == 54);
 });
+Test("one AA-or-better player across three rounds earns exactly one extra stage", () =>
+{
+    var set = new ArcadeSession(2);
+    var aa = new ArcadePlayerResult("Basic", 950000, 6, true, false, "AA");
+    var aaa = aa with { Score = 1_000_000, Grade = "AAA" };
+    var fail = aa with { Score = 6000, Cleared = false, Grade = "E" };
+    Check(CabinetShow.StageTitle(null) == "FREE PLAY");
+    Check(CabinetShow.StageTitle(set) == "STAGE 01");
+    set.Record("One", fail, aa);
+    set.Record("Two", fail, aaa);
+    Check(set.IsFinalStage && CabinetShow.StageTitle(set) == "FINAL STAGE" && !set.ExtraUnlocked);
+    set.Record("Three", fail, aa);
+    Check(set.ExtraUnlocked && set.IsExtraStage && !set.Completed && CabinetShow.StageTitle(set) == "EXTRA STAGE");
+    Check(set.Record("Bonus", aa, aa).Number == 4);
+    Check(set.Completed && set.TotalStages == 4 && set.Total(2) == 3_850_000);
+    try { set.Record("No second bonus", aa, aa); throw new Exception("Completed set accepted another stage"); }
+    catch (InvalidOperationException) { }
+});
+Test("alternating AA players or a failed AA do not earn a bonus", () =>
+{
+    var set = new ArcadeSession(2);
+    var aa = new ArcadePlayerResult("Basic", 950000, 6, true, false, "AA");
+    var a = aa with { Score = 900000, Grade = "A" };
+    set.Record("One", aa, a);
+    set.Record("Two", aa with { Cleared = false }, aa);
+    set.Record("Three", aa, aa);
+    Check(!set.ExtraUnlocked && set.Completed && set.StageNumber == 3);
+});
+Test("cabinet countdown and grade stamp have fixed timing", () =>
+{
+    Check(CabinetShow.CountIn(0) == "HERE WE GO!" && CabinetShow.CountIn(1.3) == "2");
+    Check(CabinetShow.CountIn(2.1) == "1" && CabinetShow.PreRollSeconds == 3);
+    Near(CabinetShow.Punch(-1, .53), 1);
+    Check(CabinetShow.Punch(.18, .53) > 1);
+    Near(CabinetShow.Punch(.9, .53), 1);
+});
+Test("mascot follows authored offset, waits through stops, and adapts to BPM changes", () =>
+{
+    var beat = Charts.ReadSm(sm)[0].BeatMap!;
+    Near(beat.At(.25), 0);
+    Near(beat.At(.75), 1);
+    Near(beat.At(1.40), 2);
+    Near(beat.At(1.74), 2);
+    Near(beat.At(2.25), 3);
+    Near(beat.At(2.75), 4);
+    Near(beat.At(3.75), 5);
+    Near(Charts.Practice(1, 120, .12, 5).BeatMap!.At(1.12), 2);
+});
+Test("cabinet sound cues are distinct bounded PCM clips", () =>
+{
+    var clips = Enum.GetValues<CabinetCue>().Select(CabinetAudio.Wave).ToArray();
+    Check(clips.Select(clip => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(clip))).Distinct().Count() == clips.Length);
+    foreach (byte[] wav in clips)
+    {
+        Check(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) && wav.AsSpan(8, 4).SequenceEqual("WAVE"u8));
+        Check(wav.AsSpan(36, 4).SequenceEqual("data"u8));
+        Check(BitConverter.ToInt32(wav, 4) == wav.Length - 8 && BitConverter.ToInt32(wav, 40) == wav.Length - 44);
+        Check(BitConverter.ToInt16(wav, 22) == 1 && BitConverter.ToInt32(wav, 24) == 22050);
+        Check(wav.Length < 44144 && wav.Skip(44).Any(b => b != 0));
+    }
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

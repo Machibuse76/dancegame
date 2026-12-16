@@ -9,7 +9,7 @@ public partial class MainWindow
     private const int OptionPlayers = 9, OptionInput = 10, OptionSwap = 11, OptionPair = 12,
         OptionCalibrate = 13, OptionOffset = 14, OptionSpeed = 15, OptionSet = 16,
         OptionP1Initials = 17, OptionP2Initials = 18, OptionShowAttract = 19, OptionAttractEnabled = 20,
-        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 23;
+        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 24;
     private readonly TimingSettings timing = TimingSettings.Load();
     private readonly CalibrationPanel calibration = new();
     private RawKeyboardPads? rawKeyboardPads;
@@ -93,6 +93,7 @@ public partial class MainWindow
         secondPhysical = 0;
         floorMenu.Reset(UiMask);
         secondMenu.Reset(Floor.Right); // Require a neutral frame after switching pad assignments.
+        if (duo) cabinetSounds.Play(CabinetCue.Join);
         player2Index = Math.Max(0, player1Index);
         UpdateArcadeMenu();
     }
@@ -109,7 +110,7 @@ public partial class MainWindow
         else Player2ChartText.Text = arcade is not null ? "P2 CAN JOIN BETWEEN SETS" :
             currentPair is { Player1: not null, Player2: not null } ? "P2  /  STEP ON SECOND PAD TO JOIN" : "P2  /  CONNECT SECOND PAD OR PRESS J, K, I, L";
         ScreenSub.Text = arcadeOn
-            ? $"{(duo ? "2 PLAYERS" : "SOLO")}   /   ARCADE SET   /   STAGE {arcade?.StageNumber ?? 1} OF 3"
+            ? $"{(duo ? "2 PLAYERS" : "SOLO")}   /   ARCADE SET   /   {(arcade is null ? "STAGE 01" : CabinetShow.StageTitle(arcade))}"
             : duo ? "2 PLAYER VERSUS   /   SAME SONG" : "SINGLE PLAY   /   4 PANEL";
         ModeBadge.Text = duo ? "LOCAL 2P" : "FREE PLAY";
         RefreshRecord();
@@ -501,13 +502,15 @@ public partial class MainWindow
             if (set.Completed)
                 local += second is null ? $"\nSET COMPLETE   /   TOTAL {set.Total(1):N0}"
                     : $"\nSET COMPLETE   /   P1 {set.Total(1):N0}   ·   P2 {set.Total(2):N0}";
-            else local += $"\nNEXT: STAGE {set.StageNumber} OF {set.StageCount}";
+            else local += set.IsExtraStage ? "\nBONUS ROUND READY   /   CHOOSE A SONG"
+                : $"\nNEXT: {CabinetShow.StageTitle(set)}   /   BONUS: {ArcadeSession.ExtraStageRule}";
         }
         return local;
     }
 
     private void AdvanceFromResults()
     {
+        if (RequireGradePrompts()) return;
         if (arcade?.Completed == true) arcade = null;
         ToMenu(keepSet: true);
     }
@@ -558,6 +561,7 @@ public partial class MainWindow
         if (!Menu.IsVisible || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
         CloseOptions();
         announcer.Stop();
+        cabinetSounds.Stop();
         preview.Stop();
         attractArmed = false; // Don't use the hold that launched the demo as its cancel input.
         awaitAttractNeutral = false;

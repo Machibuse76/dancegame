@@ -7,6 +7,7 @@ namespace PacDancegameDemo;
 internal record Step(int Lane, double Time, double? Tail = null);
 internal record Chart(string Name, int Meter, double Bpm, IReadOnlyList<Step> Steps)
 {
+    internal MascotBeat? BeatMap { get; init; }
     public string Label => Meter > 0 ? $"{Name.ToUpperInvariant()}   •   {Meter:00}" : Name.ToUpperInvariant();
 }
 
@@ -33,6 +34,7 @@ internal static class Charts
             return elapsed + stops.Where(p => p.Beat + 1e-8 < beat).Sum(p => p.Value);
         }
 
+        var beatMap = new MascotBeat(bpm, stops, -offset);
         var charts = new List<Chart>();
         foreach (Match tag in tags)
         {
@@ -76,7 +78,7 @@ internal static class Charts
             if (pending.Any(x => x is not null)) throw new FormatException("Unfinished hold in chart.");
             if (chart.Count > 0)
                 charts.Add(new(data[2].Trim(), int.TryParse(data[3].Trim(), out int meter) ? meter : 0,
-                    bpm[0].Value, chart.OrderBy(n => n.Time).ThenBy(n => n.Lane).ToArray()));
+                    bpm[0].Value, chart.OrderBy(n => n.Time).ThenBy(n => n.Lane).ToArray()) { BeatMap = beatMap });
         }
         if (charts.Count == 0) throw new FormatException("No playable dance-single charts found.");
         return charts.OrderBy(c => c.Meter).ToArray();
@@ -123,7 +125,7 @@ internal static class Charts
             heldThrough[step.Lane] = step.Tail ?? step.Time;
             playable.Add(step);
         }
-        return new(new[] { "Basic", "Difficult", "Expert" }[level], 0, bpm, playable);
+        return new(new[] { "Basic", "Difficult", "Expert" }[level], 0, bpm, playable) { BeatMap = new(bpm, start) };
     }
 }
 

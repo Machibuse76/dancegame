@@ -63,6 +63,8 @@ internal sealed class AttractPresentation
     private readonly TextBlock song = Text(17, Brushes.White);
     private readonly TextBlock cue = Text(20, Brushes.GreenYellow);
     private readonly Viewbox marquee;
+    private readonly CabinetMascot introMascot, danceMascot;
+    private MascotBeat? beatMap;
     private readonly Border songPlaque;
     private readonly Border bottom;
     private readonly AttractSettings settings;
@@ -87,9 +89,15 @@ internal sealed class AttractPresentation
         mediaFrame.Children.Add(video);
         View.Children.Add(canvas);
         canvas.Children.Add(mediaFrame);
+        introMascot = new(mascot, 235, 184);
+        introMascot.View.HorizontalAlignment = HorizontalAlignment.Center;
+        danceMascot = new(mascot, 143, 112);
+        danceMascot.View.Opacity = .72;
+        danceMascot.View.Visibility = Visibility.Collapsed;
+        canvas.Children.Add(danceMascot.View);
         canvas.Children.Add(deck.View);
         var intro = new StackPanel();
-        intro.Children.Add(new Image { Source = mascot, Width = 235, Height = 188, Stretch = Stretch.Uniform });
+        intro.Children.Add(introMascot.View);
         intro.Children.Add(title);
         intro.Children.Add(detail);
         var sticker = new Border
@@ -165,7 +173,8 @@ internal sealed class AttractPresentation
         double now = clock.Elapsed.TotalSeconds;
         if (phase == Phase.Off) return;
         // A slow breath, not a cabinet strobe.
-        bottom.Opacity = .87 + .13 * (.5 + .5 * Math.Cos(now * Math.Tau / 2.7));
+        bottom.Opacity = SystemParameters.ClientAreaAnimation ? .87 + .13 * (.5 + .5 * Math.Cos(now * Math.Tau / 2.7)) : 1;
+        if (marquee.IsVisible) introMascot.Draw(now * 1.8);
         switch (phase)
         {
             case Phase.Marquee:
@@ -195,6 +204,10 @@ internal sealed class AttractPresentation
                     if (on != lamps[lane]) { lamps[lane] = on; deck.SetPressed(lane, on); }
                 }
                 deck.Render(scroll.Advance(lastPosition, now), 1.75, now);
+                danceMascot.View.Visibility = View.ActualWidth >= 480 && !video.IsVisible && !soundtrackPicture.IsVisible
+                    ? Visibility.Visible : Visibility.Collapsed;
+                if (danceMascot.View.Visibility == Visibility.Visible)
+                    danceMascot.Draw(beatMap?.At(lastPosition) ?? lastPosition * 2);
                 RefreshPicture(now);
                 break;
         }
@@ -262,6 +275,7 @@ internal sealed class AttractPresentation
         var preview = new AttractPreview(track.PreviewStart ?? standard.Start, track.PreviewLength ?? standard.Length);
         segment = AttractSegment.Select(duration, preview, chart.Steps);
         if (segment is not { } excerpt) { ShowMarquee(); return; }
+        beatMap = chart.BeatMap ?? new MascotBeat(chart.Bpm);
         autoplay = new AttractAutoplay(excerpt);
         autoplay.Round.Judged += (judge, hold) => deck.Judged(judge, hold, StreakEffects, clock.Elapsed.TotalSeconds);
         deck.Begin(autoplay.Round, chart.Label);
@@ -316,6 +330,8 @@ internal sealed class AttractPresentation
         video.Close();
         video.Source = null;
         video.Visibility = Visibility.Collapsed;
+        danceMascot.View.Visibility = Visibility.Collapsed;
+        beatMap = null;
         candidate = null;
         autoplay = null;
         segment = null;
@@ -330,6 +346,8 @@ internal sealed class AttractPresentation
         deck.Resize(width, Math.Max(0, size.Height - 98));
         Canvas.SetLeft(deck.View, (size.Width - width) / 2);
         Canvas.SetTop(deck.View, 49);
+        Canvas.SetLeft(danceMascot.View, 6);
+        Canvas.SetTop(danceMascot.View, Math.Max(8, size.Height - 166));
         marquee.MaxHeight = Math.Max(0, size.Height - 73);
         marquee.MaxWidth = Math.Max(0, Math.Min(740, size.Width - 48));
         detail.MaxWidth = 615;

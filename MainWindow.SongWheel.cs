@@ -23,6 +23,7 @@ public partial class MainWindow
         if (librarySongs.Count < 2 || !TrackSelectOpen) return;
         wheelDirection = librarySongs.Count == 2 ? 1 : direction;
         songIndex = SongWheelRules.Wrap(songIndex + direction, librarySongs.Count);
+        cabinetSounds.Play(CabinetCue.Wheel);
         SelectTrack();
     }
 

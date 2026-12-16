@@ -24,8 +24,15 @@ internal sealed class ArcadeSession
 
     public int Players { get; }
     public int StageCount { get; }
-    public int StageNumber => Math.Min(stages.Count + 1, StageCount);
-    public bool Completed => stages.Count == StageCount;
+    public const string ExtraStageRule = "ONE PLAYER · AA OR BETTER ON ALL 3 STAGES";
+    public bool ExtraUnlocked => StageCount == 3 && stages.Count >= StageCount &&
+        Enumerable.Range(0, Players).Any(player => stages.Take(StageCount).All(stage =>
+            stage.Players[player] is { Cleared: true, Grade: "AA" or "AAA" }));
+    public int TotalStages => StageCount + (ExtraUnlocked ? 1 : 0);
+    public int StageNumber => Math.Min(stages.Count + 1, TotalStages);
+    public bool Completed => stages.Count >= TotalStages;
+    public bool IsExtraStage => StageNumber > StageCount;
+    public bool IsFinalStage => StageNumber == StageCount;
     public IReadOnlyList<ArcadeStageResult> Stages { get; }
 
     public ArcadeStageResult Record(string song, params ArcadePlayerResult[] players)

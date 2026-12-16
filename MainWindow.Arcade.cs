@@ -42,7 +42,7 @@ public partial class MainWindow
 
     private void InitializeArcade()
     {
-        attractDemo = new AttractPresentation(attractSettings);
+        attractDemo = new AttractPresentation(attractSettings, (System.Windows.Media.ImageSource)FindResource("KickMascot"));
         Attract.Children.Add(attractDemo.View);
         Deactivated += (_, _) => { if (Attract.IsVisible) EndAttract(preview: false); };
         DuoSurface.Children.Add(firstDeck.View);

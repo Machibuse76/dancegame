@@ -33,6 +33,8 @@ internal static class Program
             Point origin = field.TranslatePoint(new Point(), root);
             double fieldWidth = field.ActualWidth;
             double[] xs = targets.Children.Cast<UIElement>().Select(Canvas.GetLeft).ToArray();
+            if (window.FindResource("KickMascot") is not System.Windows.Media.DrawingImage)
+                throw new Exception("Missing cartoon marquee artwork.");
             if (fieldWidth <= 0 || xs.Length != 4 || xs.Any(double.IsNaN))
                 throw new Exception("The WPF layout was not initialized.");
             for (int i = 0; i < 20; i++)
@@ -42,6 +44,7 @@ internal static class Program
                 Get<TextBlock>("Countdown").Text = i % 2 == 0 ? "" : "LEAVE STAGE?";
                 Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
                 Get<TextBlock>("PlayingTitle").Text = i % 2 == 0 ? "Track" : new string('W', 65);
+                Get<TextBlock>("Feedback").Text = i % 2 == 0 ? "" : "MARVELOUS";
                 Get<Border>("StreakBanner").Opacity = i % 2 == 0 ? 0 : 1;
                 Get<FrameworkElement>("BackdropVideo").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Layout(size);

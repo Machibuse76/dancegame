@@ -1,5 +1,7 @@
 # Four-panel rhythm game
 
+The cabinet uses an original comic-book skin: candy-color sticker arrows, burst judgments, and a vector sneaker mascot on the attract marquee and on tracks without cover art. The skin is shared by Solo, 2P, and autoplay demos; background video brightness is still adjustable in Cabinet Options.
+
 A Windows WPF, single-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled.
 
 ## Play

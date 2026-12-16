@@ -61,7 +61,7 @@ internal sealed class AttractPresentation
     private readonly TextBlock detail = Text(18, Brushes.LightSteelBlue);
     private readonly TextBlock song = Text(17, Brushes.White);
     private readonly TextBlock cue = Text(20, Brushes.GreenYellow);
-    private readonly StackPanel marquee;
+    private readonly Viewbox marquee;
     private readonly Border songPlaque;
     private readonly Border bottom;
     private readonly AttractSettings settings;
@@ -77,7 +77,7 @@ internal sealed class AttractPresentation
     public Grid View { get; } = new() { ClipToBounds = true };
     public bool Running => phase != Phase.Off;
 
-    public AttractPresentation(AttractSettings settings)
+    public AttractPresentation(AttractSettings settings, ImageSource mascot)
     {
         this.settings = settings;
         mediaFrame.Children.Add(picture);
@@ -85,21 +85,25 @@ internal sealed class AttractPresentation
         View.Children.Add(canvas);
         canvas.Children.Add(mediaFrame);
         canvas.Children.Add(deck.View);
-        var arrows = Text(84, Brushes.DeepSkyBlue);
-        arrows.Text = "← ↓ ↑ →";
-        marquee = new StackPanel
+        var intro = new StackPanel();
+        intro.Children.Add(new Image { Source = mascot, Width = 235, Height = 188, Stretch = Stretch.Uniform });
+        intro.Children.Add(title);
+        intro.Children.Add(detail);
+        var sticker = new Border
         {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(24, 0, 24, 55), IsHitTestVisible = false
+            Background = ComicArt.Ink, BorderBrush = Brushes.Gold, BorderThickness = new Thickness(4),
+            CornerRadius = new CornerRadius(24), Padding = new Thickness(34, 10, 34, 19), Child = intro
         };
-        marquee.Children.Add(arrows);
-        marquee.Children.Add(title);
-        marquee.Children.Add(detail);
+        marquee = new Viewbox
+        {
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            StretchDirection = StretchDirection.DownOnly, MaxWidth = 740,
+            Margin = new Thickness(22, 8, 22, 59), IsHitTestVisible = false, Child = sticker
+        };
         View.Children.Add(marquee);
         songPlaque = new Border
         {
-            Child = song, Background = Paint(224, 10, 17, 43), BorderBrush = Brushes.DeepSkyBlue,
+            Child = song, Background = Paint(224, 10, 17, 43), BorderBrush = ComicArt.Lane(0),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(14, 7, 14, 7),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(12, 9, 12, 0), IsHitTestVisible = false
@@ -107,7 +111,7 @@ internal sealed class AttractPresentation
         View.Children.Add(songPlaque);
         bottom = new Border
         {
-            Child = cue, Background = Paint(236, 10, 18, 41), BorderBrush = Brushes.GreenYellow,
+            Child = cue, Background = Paint(236, 10, 18, 41), BorderBrush = Brushes.Gold,
             BorderThickness = new Thickness(2, 1, 2, 1), CornerRadius = new CornerRadius(6), Padding = new Thickness(24, 9, 24, 9),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false
@@ -302,14 +306,23 @@ internal sealed class AttractPresentation
         deck.Resize(width, Math.Max(0, size.Height - 98));
         Canvas.SetLeft(deck.View, (size.Width - width) / 2);
         Canvas.SetTop(deck.View, 49);
+        marquee.MaxHeight = Math.Max(0, size.Height - 73);
+        marquee.MaxWidth = Math.Max(0, Math.Min(740, size.Width - 48));
+        detail.MaxWidth = 615;
         song.MaxWidth = Math.Max(0, size.Width - 68);
         song.TextTrimming = TextTrimming.CharacterEllipsis;
     }
 
-    private static TextBlock Text(double size, Brush color) => new()
+    private static TextBlock Text(double size, Brush color)
     {
-        FontSize = size, FontWeight = FontWeights.Black, Foreground = color, TextAlignment = TextAlignment.Center
-    };
+        var label = new TextBlock
+        {
+            FontSize = size, Foreground = color, TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        ComicArt.Lettering(label);
+        return label;
+    }
 
     private static Brush Paint(byte a, byte r, byte g, byte b) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
 

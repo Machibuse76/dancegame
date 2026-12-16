@@ -10,9 +10,7 @@ namespace PacDancegameDemo;
 internal sealed class DuoDeck
 {
     private const double HeaderHeight = 60;
-    private static readonly Geometry Arrow = Geometry.Parse("M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z");
     private static readonly double[] Angles = [-90, 180, 0, 90];
-    private static readonly Brush[] ColorsByLane = [Brushes.DeepSkyBlue, Brushes.RoyalBlue, Brushes.MediumOrchid, Brushes.HotPink];
     private static readonly Brush[] StreakColors = [Brushes.Transparent, Brushes.Aqua, Brushes.GreenYellow, Brushes.Orange, Brushes.HotPink];
     private static readonly Brush Dark = Paint(255, 9, 15, 33);
     private readonly Canvas field = new() { ClipToBounds = true, UseLayoutRounding = false };
@@ -21,7 +19,7 @@ internal sealed class DuoDeck
     private readonly Rectangle[] lanes = new Rectangle[4];
     private readonly Path[] receptors = new Path[4];
     private readonly bool[] down = new bool[4];
-    private readonly Border frame = new() { BorderThickness = new Thickness(2), IsHitTestVisible = false };
+    private readonly Border frame = new() { BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(12), IsHitTestVisible = false };
     private readonly Rectangle rail = new() { Height = 4, Opacity = 0 };
     private readonly Rectangle targetLine = new() { Height = 2 };
     private readonly StackPanel scorePanel = new();
@@ -29,7 +27,12 @@ internal sealed class DuoDeck
     private readonly TextBlock chart = Label(14);
     private readonly TextBlock score = Label(24);
     private readonly TextBlock combo = Label(22);
-    private readonly TextBlock feedback = Label(30);
+    private readonly TextBlock feedback = Label(26);
+    private readonly Path feedbackBurst = new()
+    {
+        Data = ComicArt.Burst, Stretch = Stretch.Fill, Stroke = Brushes.Gold,
+        StrokeThickness = 1.8, Fill = ComicArt.Ink, Height = 46, IsHitTestVisible = false
+    };
     private readonly TextBlock cue = Label(22);
     private readonly ProgressBar life = new() { Minimum = 0, Maximum = 1, Height = 6 };
     private readonly Dictionary<PlayStep, Note> visible = new();
@@ -56,7 +59,8 @@ internal sealed class DuoDeck
 
     public DuoDeck(int playerNumber, string? caption = null)
     {
-        accent = playerNumber == 1 ? Brushes.DeepSkyBlue : Brushes.HotPink;
+        accent = playerNumber == 1 ? ComicArt.Lane(0) : ComicArt.Lane(3);
+        foreach (var label in new[] { player, score, combo, feedback, cue }) ComicArt.Lettering(label);
         player.Text = caption ?? $"PLAYER {playerNumber:00}";
         player.Foreground = accent;
         chart.Foreground = Brushes.LightSteelBlue;
@@ -68,14 +72,14 @@ internal sealed class DuoDeck
         scorePanel.Children.Add(life);
         life.Foreground = accent;
         life.Background = Paint(255, 39, 49, 76);
-        View.Children.Add(new Border { Background = Dark, Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
+        View.Children.Add(new Border { Background = Dark, BorderBrush = accent, BorderThickness = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
         View.Children.Add(field);
         field.Background = Paint(152, 8, 13, 34);
         for (int i = 0; i < 4; i++)
         {
             lanes[i] = new Rectangle { Fill = Paint((byte)(i % 2 == 0 ? 31 : 12), 101, 123, 199), Stroke = Paint(110, 88, 104, 165), StrokeThickness = .5 };
             field.Children.Add(lanes[i]);
-            receptors[i] = NewArrow(i, true);
+            receptors[i] = ComicArt.NewArrow(i, true);
             targets.Children.Add(receptors[i]);
         }
         targetLine.Fill = accent;
@@ -84,7 +88,12 @@ internal sealed class DuoDeck
         field.Children.Add(rail);
         field.Children.Add(notes);
         field.Children.Add(targets);
+        field.Children.Add(feedbackBurst);
         field.Children.Add(feedback);
+        feedbackBurst.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text))
+        {
+            Source = feedback, Converter = ComicArt.NonemptyText
+        });
         field.Children.Add(combo);
         field.Children.Add(cue);
         frame.BorderBrush = accent;
@@ -133,7 +142,10 @@ internal sealed class DuoDeck
         }
         rail.Width = targetLine.Width = feedback.Width = combo.Width = cue.Width = width;
         Canvas.SetTop(targetLine, layout.Target + layout.ArrowSize * .53);
-        Canvas.SetTop(feedback, field.Height * .36);
+        feedbackBurst.Width = Math.Min(205, width * .85);
+        Canvas.SetLeft(feedbackBurst, (width - feedbackBurst.Width) / 2);
+        Canvas.SetTop(feedbackBurst, field.Height * .36 - 3);
+        Canvas.SetTop(feedback, field.Height * .36 + 3);
         Canvas.SetTop(combo, field.Height * .36 + 44);
         Canvas.SetTop(cue, field.Height * .67);
         foreach (var pair in visible) Place(pair.Key.Note.Lane, pair.Value);
@@ -155,9 +167,9 @@ internal sealed class DuoDeck
             int lane = step.Note.Lane;
             var visual = new Note
             {
-                Head = NewArrow(lane, false),
+                Head = ComicArt.NewArrow(lane, false),
                 Rotation = new RotateTransform(Angles[lane]),
-                Tail = step.Note.Tail.HasValue ? new Rectangle { Height = 1, Fill = ColorsByLane[lane], Opacity = .7 } : null
+                Tail = step.Note.Tail.HasValue ? new Rectangle { Height = 1, Fill = ComicArt.Lane(lane), Opacity = .7 } : null
             };
             visual.Head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
             if (visual.Tail is { } tail)
@@ -194,8 +206,7 @@ internal sealed class DuoDeck
     {
         if (lane < 0 || lane >= 4 || down[lane] == pressed) return;
         down[lane] = pressed;
-        receptors[lane].Fill = pressed && !failed ? ColorsByLane[lane] : Dark;
-        receptors[lane].StrokeThickness = pressed && !failed ? 4 : 3;
+        ComicArt.Light(receptors[lane], lane, pressed && !failed);
     }
 
     public void Judged(Judge judge, bool hold, bool streakEffects, double wallTime)
@@ -203,14 +214,7 @@ internal sealed class DuoDeck
         if (round is null || failed) return;
         showStreakEffects = streakEffects;
         feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
-        feedback.Foreground = judge switch
-        {
-            Judge.Miss => Brushes.HotPink,
-            Judge.Good => Brushes.LightSkyBlue,
-            Judge.Great => Brushes.SpringGreen,
-            Judge.Perfect => Brushes.Gold,
-            _ => Brushes.Aqua
-        };
+        feedback.Foreground = ComicArt.Judgment(judge);
         feedbackUntil = wallTime + .62;
         bool milestone = streak.Update(round.Combo);
         string count = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
@@ -234,7 +238,7 @@ internal sealed class DuoDeck
         notes.Children.Clear();
         visible.Clear();
         for (int i = 0; i < 4; i++) SetPressed(i, false);
-        feedback.Text = "STAGE FAILED";
+        feedback.Text = "FAILED";
         feedback.Foreground = Brushes.HotPink;
         combo.Text = "";
         rail.Opacity = cue.Opacity = 0;
@@ -275,15 +279,6 @@ internal sealed class DuoDeck
         tail.Width = size * .34;
         Canvas.SetLeft(tail, layout.Center(lane) - tail.Width / 2);
     }
-
-    private static Path NewArrow(int lane, bool receptor) => new()
-    {
-        Data = Arrow,
-        Stretch = Stretch.Fill,
-        Fill = receptor ? Dark : ColorsByLane[lane],
-        Stroke = receptor ? ColorsByLane[lane] : Dark,
-        StrokeThickness = receptor ? 3 : 2.8
-    };
 
     private static TextBlock Label(double size) => new()
     {

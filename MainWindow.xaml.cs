@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using PacDancegameDemo.Models;
@@ -19,11 +18,7 @@ public partial class MainWindow : Window
     private const string StageControls = "← ↓ ↑ → STEP   /   HOLD THROUGH THE TAIL   /   ESC OR HOLD ← BETWEEN NOTES TO LEAVE";
     private const string ResultsControls = "HOLD ← OR → TRACK SELECT   ·   ENTER / START OR ESC / BACK ALSO WORKS";
     private static readonly string[] PracticeNames = ["Basic", "Difficult", "Expert"];
-    private static readonly Color[] LaneColors = [
-        Color.FromRgb(80, 230, 255), Color.FromRgb(119, 159, 255),
-        Color.FromRgb(190, 119, 255), Color.FromRgb(255, 88, 187)];
     private static readonly double[] Angles = [-90, 180, 0, 90];
-    private static readonly Geometry Arrow = Geometry.Parse("M 50,4 L 97,48 75,48 75,85 50,98 25,85 25,48 3,48 Z");
 
     private readonly MediaPlayer player = new();
     private readonly MediaPlayer preview = new();
@@ -44,7 +39,6 @@ public partial class MainWindow : Window
     private static readonly string[] StreakNames = ["", "IGNITION", "OVERDRIVE", "FEVER", "MAXIMUM"];
     private static readonly Brush[] StreakColors =
         [Brushes.White, Brushes.Aqua, Brushes.GreenYellow, Brushes.Orange, Brushes.HotPink];
-    private static readonly DropShadowEffect ReceptorShadow = MakeReceptorShadow();
 
     private sealed class NoteVisual
     {
@@ -59,8 +53,6 @@ public partial class MainWindow : Window
     private readonly System.Windows.Shapes.Path[] targets = new System.Windows.Shapes.Path[4];
     private readonly bool[] receptorLit = new bool[4];
     private readonly double[] lightUntil = new double[4];
-    private readonly Brush[] litFill = LaneColors.Select(c => (Brush)new LinearGradientBrush(Colors.White, c, 85)).ToArray();
-    private static readonly Brush ReceptorFill = new SolidColorBrush(Color.FromArgb(220, 10, 18, 39));
     private SongItem? selectedSong;
     private IReadOnlyList<Chart> charts = [];
     private Round? round;
@@ -105,7 +97,7 @@ public partial class MainWindow : Window
         PadOptionList.MouseDoubleClick += (_, _) => ChooseOption();
         for (int i = 0; i < 4; i++)
         {
-            targets[i] = NewArrow(i, receptor: true);
+            targets[i] = ComicArt.NewArrow(i, receptor: true);
             Receptors.Children.Add(targets[i]);
         }
         SongList.SelectionChanged += (_, _) => SelectTrack();
@@ -396,11 +388,7 @@ public partial class MainWindow : Window
         TimingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= .025
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
-        Feedback.Foreground = judge switch
-        {
-            Judge.Marvelous => Brushes.Aqua, Judge.Perfect => Brushes.Gold, Judge.Great => Brushes.SpringGreen,
-            Judge.Good => Brushes.LightSkyBlue, _ => Brushes.HotPink
-        };
+        Feedback.Foreground = ComicArt.Judgment(judge);
         Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
         if (callouts.Count > 0 && !settlingResults && !confirmingExit && !round.Failed && IsActive)
             announcer.Play(callouts.Step(judge, hold, streak.Count, round.Combo));
@@ -460,11 +448,11 @@ public partial class MainWindow : Window
         {
             var step = round.Steps[nextVisible++];
             if (step.State == StepState.Done) continue;
-            var head = NewArrow(step.Note.Lane, receptor: false);
+            var head = ComicArt.NewArrow(step.Note.Lane, receptor: false);
             Rectangle? tail = step.Note.Tail is null ? null : new Rectangle
             {
                 Height = 1,
-                Fill = new SolidColorBrush(LaneColors[step.Note.Lane]) { Opacity = .70 }
+                Fill = ComicArt.Lane(step.Note.Lane), Opacity = .70
             };
             var visual = new NoteVisual { Lane = step.Note.Lane, Head = head, Tail = tail };
             head.RenderTransform = new TransformGroup { Children = { visual.Rotation, visual.Motion } };
@@ -501,25 +489,6 @@ public partial class MainWindow : Window
             }
         }
         foreach (var step in retired) visible.Remove(step);
-    }
-
-    private static DropShadowEffect MakeReceptorShadow()
-    {
-        var effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 9, ShadowDepth = 1, Opacity = .9 };
-        effect.Freeze();
-        return effect;
-    }
-
-    private static System.Windows.Shapes.Path NewArrow(int lane, bool receptor)
-    {
-        Color color = LaneColors[lane];
-        return new()
-        {
-            Data = Arrow, Stretch = Stretch.Fill,
-            Stroke = new SolidColorBrush(receptor ? color : Color.FromRgb(15, 16, 39)), StrokeThickness = receptor ? 3 : 2.8,
-            Fill = receptor ? ReceptorFill : new LinearGradientBrush(Colors.White, color, 72),
-            Effect = receptor ? ReceptorShadow : null
-        };
     }
 
     private void SizeNote(NoteVisual visual)
@@ -581,8 +550,7 @@ public partial class MainWindow : Window
             bool lit = keyLane[i] || padLane[i] || now < lightUntil[i];
             if (lit == receptorLit[i]) continue;
             receptorLit[i] = lit;
-            targets[i].Fill = lit ? litFill[i] : ReceptorFill;
-            targets[i].StrokeThickness = lit ? 4 : 3;
+            ComicArt.Light(targets[i], i, lit);
         }
     }
 

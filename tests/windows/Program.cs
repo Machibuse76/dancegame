@@ -94,8 +94,10 @@ internal static class Program
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";
                 Get<TextBlock>("StageIntroTrack").Text = new string('W', 70);
                 Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
-                Get<Border>("SoloBonusBadge").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Hidden;
-                Get<TextBlock>("SoloBonusText").Text = i % 3 == 0 ? "×1.75 COMBO" : "×2 COMBO";
+                Get<Border>("P1ComboPlaque").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
+                Get<TextBlock>("P1ComboValue").Text = i % 3 == 0 ? "×1.75" : "×2";
+                Get<Border>("P2ComboPlaque").Visibility = i % 2 != 0 ? Visibility.Visible : Visibility.Collapsed;
+                Get<TextBlock>("P2ComboValue").Text = "×1.5";
                 Get<TextBlock>("PlayingTitle").Text = i % 2 == 0 ? "Track" : new string('W', 65);
                 Get<TextBlock>("Feedback").Text = i % 2 == 0 ? "" : "MARVELOUS";
                 Get<Border>("StreakBanner").Opacity = i % 2 == 0 ? 0 : 1;
@@ -105,6 +107,14 @@ internal static class Program
                 if (Math.Abs(field.ActualWidth - fieldWidth) > .001 || (current - origin).Length > .001 ||
                     !xs.SequenceEqual(targets.Children.Cast<UIElement>().Select(Canvas.GetLeft)))
                     throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
+            }
+            foreach (string badge in new[] { "P1ComboPlaque", "P2ComboPlaque" })
+            {
+                var plaque = Get<Border>(badge);
+                if (plaque.Visibility != Visibility.Visible) continue;
+                Rect bounds = plaque.TransformToAncestor(root).TransformBounds(new Rect(plaque.RenderSize));
+                if (bounds.Width < 160 || bounds.Bottom > 99 || bounds.Left < 0 || bounds.Right > width)
+                    throw new Exception("The active multiplier plaque is clipped or obscures the playfield.");
             }
             Console.WriteLine($"PASS Windows WPF stage at {width:0}px");
         }

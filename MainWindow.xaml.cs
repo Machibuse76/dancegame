@@ -328,7 +328,6 @@ public partial class MainWindow : Window
         PlayingTitle.Text = selectedSong.Name;
         PlayingChart.Text = SelectedChart!.Label;
         Score.Text = "0000000";
-        SoloBonusBadge.Visibility = Visibility.Hidden;
         Combo.Text = Feedback.Text = TimingCue.Text = "";
         Countdown.Text = "LOADING";
         TrackProgress.Value = 0;
@@ -412,6 +411,7 @@ public partial class MainWindow : Window
             CycleBackdrop(now);
         }
         double visualTime = started ? scrollClock.Advance(now, interfaceClock.Elapsed.TotalSeconds) : now;
+        UpdateComboPlaques();
         DrawArcadeDecks(visualTime);
     }
 
@@ -432,8 +432,6 @@ public partial class MainWindow : Window
             announcer.Play(callouts.Step(judge, hold, streak.Count, round.Combo));
         UpdateStreak(round.Combo);
         Score.Text = round.ArcadeScore.ToString("0000000");
-        SoloBonusBadge.Visibility = round.MultiplierTag.Length > 0 ? Visibility.Visible : Visibility.Hidden;
-        if (SoloBonusBadge.Visibility == Visibility.Visible) SoloBonusText.Text = $"{round.MultiplierTag} COMBO";
         Groove.Value = round.Life;
         GrooveValue.Text = $"{round.Life:P0}";
         Groove.Foreground = round.Life < .25 ? Brushes.HotPink : Brushes.GreenYellow;
@@ -929,6 +927,7 @@ public partial class MainWindow : Window
     {
         if (confirmingExit) return;
         confirmingExit = true;
+        UpdateComboPlaques();
         ClearHitEffects();
         StageIntro.Visibility = Visibility.Collapsed;
         stageLedResponse.Reset();
@@ -1339,6 +1338,7 @@ public partial class MainWindow : Window
     private void StopStage()
     {
         inStage = started = confirmingExit = exitCandidate = settlingResults = false;
+        UpdateComboPlaques();
         revealStarted = -1;
         stageBeat = null;
         StopStageLeds();

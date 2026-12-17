@@ -965,4 +965,22 @@ Test("simultaneous panels and hold releases report the exact hit lanes without s
     Check(bank.At(1, 3.02, true) is null);
 });
 
+Test("the visible multiplier is independent for each live player and disappears on a miss", () =>
+{
+    var notes = Enumerable.Range(1, 27).Select(i => new Step(0, i)).ToArray();
+    var first = new Round(notes);
+    var second = new Round(notes);
+    for (int i = 1; i <= 25; i++)
+    {
+        Check(first.Press(0, i));
+        if (i <= 10) Check(second.Press(0, i));
+        if (i == 9) Check(MultiplierPresentation.Tag(first, true) == "");
+    }
+    Check(MultiplierPresentation.Tag(first, true) == "×1.5");
+    Check(MultiplierPresentation.Tag(second, true) == "×1.25");
+    Check(MultiplierPresentation.Tag(first, false) == "");
+    first.Advance(26.2);
+    Check(MultiplierPresentation.Tag(first, true) == "" && MultiplierPresentation.Tag(second, true) == "×1.25");
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

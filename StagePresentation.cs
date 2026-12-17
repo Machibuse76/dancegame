@@ -125,3 +125,9 @@ internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Prog
     public static double EdgeWidth(double fieldWidth) =>
         double.IsFinite(fieldWidth) ? Math.Clamp(fieldWidth * .095, 0, 54) : 0;
 }
+
+
+internal static class MultiplierPresentation
+{
+    public static string Tag(Round? player, bool live) => live && player is { Failed: false } ? player.MultiplierTag : "";
+}

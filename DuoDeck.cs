@@ -26,7 +26,8 @@ internal sealed class DuoDeck
     private readonly TextBlock player = Label(16);
     private readonly TextBlock chart = Label(14);
     private readonly TextBlock score = Label(22);
-    private readonly TextBlock multiplier = Label(11);
+    private readonly TextBlock arcadeCaption = Label(11);
+    private readonly bool demoCaption;
     private readonly TextBlock combo = Label(22);
     private readonly TextBlock feedback = Label(26);
     private readonly Path feedbackBurst = new()
@@ -64,20 +65,22 @@ internal sealed class DuoDeck
 
     public DuoDeck(int playerNumber, string? caption = null)
     {
+        demoCaption = caption is not null;
         accent = playerNumber == 1 ? ComicArt.Lane(0) : ComicArt.Lane(3);
         foreach (var label in new[] { player, score, combo, feedback, cue }) ComicArt.Lettering(label);
         player.Text = caption ?? $"PLAYER {playerNumber:00}";
         player.Foreground = accent;
         chart.Foreground = Brushes.LightSteelBlue;
         score.Foreground = Brushes.White;
-        score.TextAlignment = multiplier.TextAlignment = TextAlignment.Right;
-        multiplier.Foreground = Brushes.Gold;
-        multiplier.Margin = new Thickness(0, 2, 0, 0);
+        score.TextAlignment = arcadeCaption.TextAlignment = TextAlignment.Right;
+        arcadeCaption.Text = "ARCADE SCORE";
+        arcadeCaption.Foreground = Brushes.LightSteelBlue;
+        arcadeCaption.Margin = new Thickness(0, 2, 0, 0);
         cue.Opacity = 0;
         feedback.TextAlignment = combo.TextAlignment = cue.TextAlignment = TextAlignment.Center;
         scorePanel.Children.Add(score);
         scorePanel.Children.Add(life);
-        scorePanel.Children.Add(multiplier);
+        scorePanel.Children.Add(arcadeCaption);
         life.Foreground = accent;
         life.Background = Paint(255, 39, 49, 76);
         View.Children.Add(new Border { Background = Dark, BorderBrush = accent, BorderThickness = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
@@ -288,9 +291,12 @@ internal sealed class DuoDeck
     private void WriteScore()
     {
         score.Text = (round?.ArcadeScore ?? 0).ToString("0000000");
-        string tag = failed ? "" : round?.MultiplierTag ?? "";
-        multiplier.Text = tag.Length == 0 ? "ARCADE SCORE" : $"{tag} COMBO";
-        multiplier.Foreground = tag.Length == 0 ? Brushes.LightSteelBlue : Brushes.Gold;
+        if (demoCaption)
+        {
+            string tag = MultiplierPresentation.Tag(round, true);
+            arcadeCaption.Text = tag.Length == 0 ? "ARCADE SCORE" : $"{tag} COMBO";
+            arcadeCaption.Foreground = tag.Length == 0 ? Brushes.LightSteelBlue : Brushes.Gold;
+        }
         life.Value = round?.Life ?? .65;
         life.Foreground = life.Value < .25 ? Brushes.HotPink : accent;
     }

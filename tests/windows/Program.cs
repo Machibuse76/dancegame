@@ -90,6 +90,8 @@ internal static class Program
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";
                 Get<TextBlock>("StageIntroTrack").Text = new string('W', 70);
                 Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
+                Get<Border>("SoloBonusBadge").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Hidden;
+                Get<TextBlock>("SoloBonusText").Text = i % 3 == 0 ? "×1.75 COMBO" : "×2 COMBO";
                 Get<TextBlock>("PlayingTitle").Text = i % 2 == 0 ? "Track" : new string('W', 65);
                 Get<TextBlock>("Feedback").Text = i % 2 == 0 ? "" : "MARVELOUS";
                 Get<Border>("StreakBanner").Opacity = i % 2 == 0 ? 0 : 1;
@@ -135,6 +137,11 @@ internal static class Program
             Get<TextBlock>("ResultChart1").Text = new string('W', 70);
             Get<TextBlock>("ResultChart2").Text = "CHALLENGE   •   19";
             Get<TextBlock>("RevealCaption").Text = "EXTRA STAGE UNLOCKED!";
+            Get<TextBlock>("ResultsScore").Text = "RANKED  1000000  ·  100.0%";
+            Get<TextBlock>("ResultArcade1").Text = "ARCADE  1873000";
+            Get<TextBlock>("ResultBonus1").Text = "COMBO +823,000   ·   FULL COMBO +50,000";
+            Get<TextBlock>("ResultArcade2").Text = "ARCADE  1463900";
+            Get<TextBlock>("ResultBonus2").Text = "COMBO BONUS +463,900";
             Layout(new Size(860, 480));
             foreach (string card in duo ? new[] { "GradeCard1", "GradeCard2" } : new[] { "GradeCard1" })
             {

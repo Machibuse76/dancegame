@@ -152,9 +152,19 @@ internal sealed class Round
     public double Life { get; private set; } = .65;
     public double Accuracy => Steps.Count == 0 ? 0 : Points / (double)(5 * Steps.Count);
     public int Score => (int)Math.Round(Accuracy * 1_000_000);
+    // Bonuses decorate the cabinet score; Score and Accuracy remain the ranking inputs.
+    public string MultiplierTag => BonusQuarters(Combo) switch
+    {
+        5 => "×1.25", 6 => "×1.5", 7 => "×1.75", 8 => "×2", _ => ""
+    };
+    public int ComboBonus => Steps.Count == 0 ? 0 : (int)Math.Round(bonusQuarterPoints * 1_000_000d / (20d * Steps.Count));
+    public int FullComboBonus => finishedSong && !Failed && Steps.Count > 0 && Combo == Steps.Count ? 50_000 : 0;
+    public int ArcadeScore => Score + ComboBonus + FullComboBonus;
     public bool Failed => Life <= 0;
     public event Action<Judge, bool>? Judged;
     private int Points;
+    private long bonusQuarterPoints;
+    private bool finishedSong;
     private int nextExpiry;
     private readonly PlayStep?[] holding = new PlayStep?[4];
     private readonly List<PlayStep>[] lanes;
@@ -229,6 +239,7 @@ internal sealed class Round
     {
         foreach (var note in Steps)
             if (note.State != StepState.Done) Finish(note, Judge.Miss, false);
+        finishedSong = true;
     }
 
     private void Finish(PlayStep step, Judge judge, bool hold)
@@ -237,11 +248,21 @@ internal sealed class Round
         step.State = StepState.Done;
         LastTimingError = judge == Judge.Miss ? null : step.TimingError;
         Counts[(int)judge]++;
-        Points += judge switch { Judge.Marvelous or Judge.Perfect => 5, Judge.Great => 4, Judge.Good => 2, _ => 0 };
+        int points = judge switch { Judge.Marvelous or Judge.Perfect => 5, Judge.Great => 4, Judge.Good => 2, _ => 0 };
+        Points += points;
         if (judge == Judge.Miss) Combo = 0;
-        else BestCombo = Math.Max(BestCombo, ++Combo);
+        else
+        {
+            BestCombo = Math.Max(BestCombo, ++Combo);
+            bonusQuarterPoints += points * (BonusQuarters(Combo) - 4);
+        }
         if (hold) Holds++;
         Life = Math.Clamp(Life + (judge switch { Judge.Miss => -.055, Judge.Good => .004, _ => .018 }), 0, 1);
         Judged?.Invoke(judge, hold);
     }
+
+    private static int BonusQuarters(int combo) => combo switch
+    {
+        >= 100 => 8, >= 50 => 7, >= 25 => 6, >= 10 => 5, _ => 4
+    };
 }

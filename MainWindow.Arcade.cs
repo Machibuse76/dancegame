@@ -506,8 +506,8 @@ public partial class MainWindow
         {
             set.Record(selectedSong.Name, second is null ? [first] : [first, second]);
             if (set.Completed)
-                local += second is null ? $"\nSET COMPLETE   /   TOTAL {set.Total(1):N0}"
-                    : $"\nSET COMPLETE   /   P1 {set.Total(1):N0}   ·   P2 {set.Total(2):N0}";
+                local += second is null ? $"\nSET COMPLETE   /   RANKED TOTAL {set.Total(1):N0}"
+                    : $"\nSET COMPLETE   /   RANKED P1 {set.Total(1):N0}   ·   P2 {set.Total(2):N0}";
             else local += set.IsExtraStage ? "\nBONUS ROUND READY   /   CHOOSE A SONG"
                 : $"\nNEXT: {CabinetShow.StageTitle(set)}   /   BONUS: {ArcadeSession.ExtraStageRule}";
         }

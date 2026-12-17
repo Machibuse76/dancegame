@@ -64,7 +64,17 @@ public partial class MainWindow
         grade.Text = GradeFor(run, failed);
         grade.Foreground = failed ? Brushes.HotPink : first ? Brushes.GreenYellow : Brushes.Aqua;
         (first ? ResultChart1 : ResultChart2).Text = chart;
-        (first ? ResultsScore : ResultsScore2).Text = $"{run.Score:0000000}   ·   {run.Accuracy:P1}";
+        (first ? ResultsScore : ResultsScore2).Text = $"RANKED {run.Score:0000000}  ·  {run.Accuracy:P1}";
+        var arcadeLine = first ? ResultArcade1 : ResultArcade2;
+        var bonusLine = first ? ResultBonus1 : ResultBonus2;
+        arcadeLine.Text = $"ARCADE {run.ArcadeScore:0000000}";
+        bonusLine.Text = (run.ComboBonus, run.FullComboBonus) switch
+        {
+            (> 0, > 0) => $"COMBO +{run.ComboBonus:N0}   ·   FULL COMBO +{run.FullComboBonus:N0}",
+            (> 0, _) => $"COMBO BONUS +{run.ComboBonus:N0}",
+            (_, > 0) => $"FULL COMBO BONUS +{run.FullComboBonus:N0}",
+            _ => "NO BONUS POINTS"
+        };
         string award = failed ? "FAILED" : run.BestCombo == run.Steps.Count ? "FULL COMBO!" : "CLEAR";
         (first ? ResultsAward : ResultsAward2).Text = $"{award}  /  COMBO {run.BestCombo}";
         int[] c = run.Counts;

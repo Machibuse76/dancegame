@@ -885,4 +885,53 @@ Test("First Step originals have playable beginner charts and distinct valid PCM 
     Check(ChartRadar.Measure(tracks[1].Chart.Steps) is { Holds: 0, Jumps: 2 });
 });
 
+Test("combo multipliers unlock at their exact milestones and misses keep earned bonus", () =>
+{
+    var notes = Enumerable.Range(1, 110).Select(i => new Step(i % 4, i)).ToArray();
+    var first = new Round(notes);
+    var second = new Round(notes);
+    for (int i = 1; i < 10; i++) Check(first.Press(i % 4, i));
+    Check(first.MultiplierTag.Length == 0 && first.ComboBonus == 0);
+    Check(first.Press(2, 10));
+    Check(first.MultiplierTag == "×1.25" && first.ComboBonus == 2273);
+    for (int i = 11; i <= 100; i++)
+    {
+        Check(first.Press(i % 4, i));
+        string expected = i >= 100 ? "×2" : i >= 50 ? "×1.75" : i >= 25 ? "×1.5" : "×1.25";
+        Check(first.MultiplierTag == expected);
+    }
+    Near(first.Accuracy, 100 / 110d);
+    Check(first.Score == 909091 && first.ArcadeScore == first.Score + first.ComboBonus);
+    int earned = first.ComboBonus;
+    first.Advance(101.25);
+    Check(first.Combo == 0 && first.MultiplierTag.Length == 0 && first.ComboBonus == earned);
+    Check(first.Press(2, 102) && first.ComboBonus == earned);
+    Check(second.ComboBonus == 0 && second.MultiplierTag.Length == 0);
+});
+Test("holds earn combo bonus once at the tail, with the original grade score preserved", () =>
+{
+    var notes = Enumerable.Range(1, 9).Select(i => new Step(0, i)).Append(new Step(0, 10, 11));
+    var round = new Round(notes);
+    for (int i = 1; i < 10; i++) Check(round.Press(0, i));
+    Check(round.Press(0, 10));
+    Check(round.Combo == 9 && round.ComboBonus == 0);
+    round.Advance(11);
+    Check(round.Combo == 10 && round.ComboBonus == 25_000 && round.Score == 1_000_000);
+    round.Release(0, 11.1);
+    Check(round.ComboBonus == 25_000 && round.FullComboBonus == 0);
+    round.FinishSong();
+    round.FinishSong();
+    Check(round.FullComboBonus == 50_000 && round.ArcadeScore == 1_075_000 && round.Score == 1_000_000);
+});
+Test("a missed note removes full combo eligibility without corrupting ranked scoring", () =>
+{
+    var run = new Round([new(0, 1), new(1, 2)]);
+    Check(run.Press(0, 1));
+    run.FinishSong();
+    Check(run is { Score: 500_000, ArcadeScore: 500_000, ComboBonus: 0, FullComboBonus: 0 });
+    var empty = new Round([]);
+    empty.FinishSong();
+    Check(empty.FullComboBonus == 0);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -25,7 +25,8 @@ internal sealed class DuoDeck
     private readonly StackPanel scorePanel = new();
     private readonly TextBlock player = Label(16);
     private readonly TextBlock chart = Label(14);
-    private readonly TextBlock score = Label(24);
+    private readonly TextBlock score = Label(22);
+    private readonly TextBlock multiplier = Label(11);
     private readonly TextBlock combo = Label(22);
     private readonly TextBlock feedback = Label(26);
     private readonly Path feedbackBurst = new()
@@ -67,11 +68,14 @@ internal sealed class DuoDeck
         player.Foreground = accent;
         chart.Foreground = Brushes.LightSteelBlue;
         score.Foreground = Brushes.White;
-        score.TextAlignment = TextAlignment.Right;
+        score.TextAlignment = multiplier.TextAlignment = TextAlignment.Right;
+        multiplier.Foreground = Brushes.Gold;
+        multiplier.Margin = new Thickness(0, 2, 0, 0);
         cue.Opacity = 0;
         feedback.TextAlignment = combo.TextAlignment = cue.TextAlignment = TextAlignment.Center;
         scorePanel.Children.Add(score);
         scorePanel.Children.Add(life);
+        scorePanel.Children.Add(multiplier);
         life.Foreground = accent;
         life.Background = Paint(255, 39, 49, 76);
         View.Children.Add(new Border { Background = Dark, BorderBrush = accent, BorderThickness = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
@@ -274,7 +278,10 @@ internal sealed class DuoDeck
 
     private void WriteScore()
     {
-        score.Text = (round?.Score ?? 0).ToString("0000000");
+        score.Text = (round?.ArcadeScore ?? 0).ToString("0000000");
+        string tag = failed ? "" : round?.MultiplierTag ?? "";
+        multiplier.Text = tag.Length == 0 ? "ARCADE SCORE" : $"{tag} COMBO";
+        multiplier.Foreground = tag.Length == 0 ? Brushes.LightSteelBlue : Brushes.Gold;
         life.Value = round?.Life ?? .65;
         life.Foreground = life.Value < .25 ? Brushes.HotPink : accent;
     }

@@ -47,6 +47,7 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 - **Calibrate timing:** Tap a panel in time with the audible clicks. The game measures a cabinet-wide timing correction; you can also adjust it manually in 5 ms steps. Positive values compensate for late input. Both players use the same setting.
 - **Scroll speed:** 0.5× to 3× changes arrow travel only. Song tempo and hit windows are unchanged. Judgments show early/late when the timing error is at least 25 ms.
 - **Neon Circuit:** The included original track now has three authored Basic, Difficult and Expert charts; MP3s without charts still use practice patterns.
+- **First Step:** On the song wheel, hold ← to open Cabinet Options, then hold → on the first row, **First Step**. You can also press **F6** or click **First Step**. The shelf includes **Bubble Boulevard** for taps and holds, **Skate Parade** for jumps, and the Basic chart of **Neon Circuit**. Switch back with **All Songs**. The new original songs have hand-authored charts and need no downloads.
 - **Player modifiers:** From the song wheel, hold ↑, press **M**, or click **Player Mods**. Each pad selects its own row with ↑/↓ and changes it with ←/→. Hold → to play or hold ← to return to the wheel. The normal hold-→ start skips this screen. Saved settings control each player's scroll speed, up/down direction, and how much video shows through their lane area. They don't change step timing, scores, or the video outside the lanes.
 - **Chart radar:** The wheel shows P1 and P2 chart profiles as they choose difficulties. Jumps counts rows with simultaneous panels; Holds counts hold arrows; Speed is the peak step rows per second over a two-second window; Stamina is the longest run with gaps of 0.5 seconds or less. Generated practice charts show an illustrative 30-second sample.
 - **Three-song arcade set:** Enable it in Cabinet Options, then choose a song between rounds. A failed round still counts. If the same player clears all three stages with **AA or better** (95%+), the cabinet unlocks one **Extra Stage**. Pick any song for the bonus round; it counts toward the final totals and cannot unlock another bonus.
@@ -58,6 +59,8 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 - After 35 seconds idle at Track Select, **Attract Mode** alternates the cabinet marquee with autoplay excerpts from the song library. **F3** or **Run attract demo now** starts it immediately. Tap a panel, press a key, or click the screen to stop the demo and return to Track Select without starting a game.
 
 ## Attract Mode excerpts
+
+An **11-second How to Play** shows a tap, a hold, and a jump at the start of the attract loop and once per rotation. Step on any panel to leave it. Windows reduced-motion settings show static examples instead.
 
 Demos play **about 40 seconds** by default. If any songs have playable video, the attract loop rotates through only those songs. When none can play with video, it falls back to audio-only demos with artwork. Autoplay doesn't award records, change the selected song, or count toward an arcade set. **Idle attract loop** and **Attract volume** are saved independently in Cabinet Options.
 

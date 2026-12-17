@@ -830,4 +830,59 @@ Test("attract defaults to a 40-second cut without extending the song wheel hook"
     Near(capped.Length, 60);
 });
 
+Test("the attract instructions show a tap, a draining hold, a jump and a clear start cue", () =>
+{
+    Check(AttractLesson.At(0, true) is { Scene: 0, Lanes: Floor.Up, Approach: 1, Hit: false });
+    Check(AttractLesson.At(1.5, true) is { Scene: 0, Hit: true, Approach: 0 });
+    Check(AttractLesson.At(4.9, true) is { Scene: 1, Lanes: Floor.Down, Held: true, Tail: > 0 and < 1, Hit: true });
+    Check(AttractLesson.At(5.6, true) is { Hit: false, Tail: 0 });
+    Check(AttractLesson.At(7.5, true) is { Scene: 2, Lanes: Floor.Left | Floor.Right, Hit: true });
+    Check(AttractLesson.At(9, true) is { Scene: 3, Lanes: 0 });
+    Check(AttractLesson.At(3.4, false) == AttractLesson.At(5.9, false));
+    Check(AttractLesson.Duration == 11);
+});
+Test("the lesson repeats once each lap without altering the video-first rotation", () =>
+{
+    var a = new PacDancegameDemo.Models.SongItem { Name = "Video A", FilePath = "a.mp4", VideoPath = "a.mp4" };
+    var b = new PacDancegameDemo.Models.SongItem { Name = "Video B", FilePath = "b.mp4", VideoPath = "b.mp4" };
+    var fallback = new PacDancegameDemo.Models.SongItem { Name = "Audio", FilePath = "a.wav" };
+    var playlist = new AttractPlaylist([a, fallback, b]);
+    var lesson = new AttractLessonCycle();
+    Check(!lesson.Before(playlist.Next()!) && !lesson.Before(playlist.Next()!));
+    Check(lesson.Before(playlist.Next()!) && !lesson.Before(playlist.Next()!));
+    playlist.Reject(new(a, true));
+    Check(lesson.Before(playlist.Next()!) && lesson.Before(playlist.Next()!));
+    lesson.Reset();
+    Check(!lesson.Before(playlist.Next()!));
+});
+Test("First Step originals have playable beginner charts and distinct valid PCM audio", () =>
+{
+    var tracks = StarterPack.Tracks;
+    Check(tracks.Count == 2 && tracks.Select(t => t.Slug).Distinct().Count() == tracks.Count);
+    var bytes = new List<byte[]>();
+    foreach (var track in tracks)
+    {
+        Check(track.Duration is > 28 and < 35 && track.Chart is { Meter: 1 or 2, Name: "Beginner", Steps.Count: > 15 });
+        Near(track.Chart.Steps[0].Time, 4 * 60 / track.Chart.Bpm);
+        Check(track.Chart.Steps.All(n => n.Lane is >= 0 and < 4 && n.Time < track.Duration && (n.Tail ?? n.Time) < track.Duration));
+        foreach (var lane in track.Chart.Steps.GroupBy(s => s.Lane))
+        {
+            double until = -1;
+            foreach (var step in lane)
+            {
+                Check(step.Time > until);
+                until = step.Tail ?? step.Time;
+            }
+        }
+        var wav = StarterPack.Wave(track);
+        Check(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) && wav.AsSpan(8, 4).SequenceEqual("WAVE"u8));
+        Check(BitConverter.ToInt32(wav, 40) == wav.Length - 44 && BitConverter.ToInt32(wav, 24) == 22050);
+        Check(wav.AsSpan(44).IndexOfAnyExcept((byte)0) >= 0);
+        bytes.Add(wav);
+    }
+    Check(!bytes[0].SequenceEqual(bytes[1]));
+    Check(ChartRadar.Measure(tracks[0].Chart.Steps) is { Holds: 2, Jumps: 0 });
+    Check(ChartRadar.Measure(tracks[1].Chart.Steps) is { Holds: 0, Jumps: 2 });
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -176,7 +176,12 @@
       <Border BorderBrush="#FFC4ED" BorderThickness="3" CornerRadius="16" Background="{StaticResource Steel}" Padding="16" Margin="0,0,18,0">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <TextBlock Text="01   /   SELECT TRACK" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
+          <DockPanel Margin="0,0,0,9">
+            <Button x:Name="FirstStepButton" DockPanel.Dock="Right" Content="FIRST STEP" Padding="8,2" FontSize="12"
+                    Click="OnFirstStepClick" ToolTip="Beginner songs: hold Left for Cabinet Options, then hold Right on First Step (or press F6)"/>
+            <TextBlock Text="01  /  SELECT TRACK" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,5,0"/>
+          </DockPanel>
           <Border Grid.Row="1" ClipToBounds="True" Background="#63348E" CornerRadius="10">
             <Grid>
               <Rectangle Fill="{StaticResource CabinetGrid}"/>
@@ -215,7 +220,7 @@
             <Button x:Name="WheelScores" DockPanel.Dock="Right" Content="HOLD ↓ SCORES" Padding="8,2" Margin="0,0,8,0" FontSize="12"
                     Click="OnSongScoresClick" AutomationProperties.Name="Song high scores"
                     ToolTip="Hold Down on either pad to view the selected chart’s scores (or press F4)"/>
-            <TextBlock Text="✦  SONG WHEEL" Foreground="#FFF1AE" Effect="{StaticResource PanelShadow}" FontFamily="{StaticResource ComicFont}"
+            <TextBlock x:Name="WheelHeading" Text="✦  SONG WHEEL" Foreground="#FFF1AE" Effect="{StaticResource PanelShadow}" FontFamily="{StaticResource ComicFont}"
                        FontSize="23" FontWeight="Black" FontStyle="Italic"/>
           </DockPanel>
         </Border>

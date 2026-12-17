@@ -163,14 +163,17 @@ public partial class MainWindow : Window
         catch (IOException) { MenuHint.Text = "Couldn't read one or more song folders."; }
         catch (UnauthorizedAccessException) { MenuHint.Text = "Song folders aren't readable."; }
         songs = songs.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var firstImport = songs.FirstOrDefault();
         try
         {
             songs.Insert(0, new SongItem { Name = "Neon Circuit", FilePath = MakeDemo(), IsDemo = true, FirstBeat = 2 });
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        librarySongs = songs;
-        songIndex = songs.Count > 1 ? 1 : songs.Count - 1;
+        AddFirstStepTracks(songs);
+        allSongShelf = librarySongs = songs;
+        FirstStepButton.IsEnabled = songs.Any(song => song.IsDemo);
+        songIndex = songs.Count == 0 ? -1 : Math.Max(0, songs.IndexOf(firstImport!));
         if (songIndex >= 0) SelectTrack();
         else { SyncWheel(); RefreshChartCards(); }
         if (songs.Count == 0)
@@ -248,13 +251,15 @@ public partial class MainWindow : Window
             hookTags = default;
             string? simfile = song.ChartPath is { } chartFile ? File.ReadAllText(chartFile) : null;
             if (simfile is not null) hookTags = AttractPreview.FromSimfile(simfile);
-            charts = song.IsDemo ? Showcase.Charts : practice
+            charts = song.IsDemo ? song.BuiltInCharts ?? Showcase.Charts : practice
                 ? PracticeNames.Select(n => new Chart(n, 0, settings.Bpm, [])).ToArray()
                 : Charts.ReadSm(simfile!);
+            if (firstStepShelf && charts.Count > 1) charts = charts.Take(1).ToArray();
             player1Index = charts.Count == 0 ? -1 : (practice ? Math.Min(1, charts.Count - 1) : 0);
             player2Index = player1Index;
             StartButton.IsEnabled = SelectedChart is not null;
-            MenuHint.Text = practice && !song.IsDemo ? "+ / −  BPM   •   [ / ]  FIRST BEAT (25 ms)" : "STEP ON THE BEAT";
+            MenuHint.Text = firstStepShelf ? song.TrainingTip ?? "PRACTICE THE FOUR DIRECTIONS"
+                : practice && !song.IsDemo ? "+ / −  BPM   •   [ / ]  FIRST BEAT (25 ms)" : "STEP ON THE BEAT";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
         {
@@ -272,7 +277,7 @@ public partial class MainWindow : Window
     private void RefreshTrackDetails()
     {
         if (selectedSong is null) return;
-        TrackDetails.Text = selectedSong.IsDemo ? "AUTHORED SHOWCASE   /   120 BPM   /   3 CHARTS"
+        TrackDetails.Text = selectedSong.IsDemo ? $"AUTHORED CHART   /   {(SelectedChart?.Bpm ?? 120):0.##} BPM   /   {charts.Count} {(charts.Count == 1 ? "CHART" : "CHARTS")}"
             : practice ? $"PRACTICE   /   {(estimatedBpm ? "~" : "")}{settings.Bpm:0.##} BPM   /   FIRST BEAT {settings.FirstBeatSeconds:0.000} s"
             : SelectedChart is Chart chart ? $"STEP CHART   /   STARTS AT {chart.Bpm:0.##} BPM   /   {chart.Steps.Count} NOTES"
             : "CHART UNAVAILABLE";
@@ -634,6 +639,7 @@ public partial class MainWindow : Window
             else if (scoreEntry is null) CloseScoreScreen(save: false);
             e.Handled = true; return;
         }
+        if (e.Key == Key.F6 && TrackSelectOpen && !e.IsRepeat) { ToggleFirstStep(); e.Handled = true; return; }
         if (e.Key == Key.F3 && Menu.IsVisible && !e.IsRepeat) { StartAttract(); e.Handled = true; return; }
         if (e.Key == Key.F2 && TrackSelectOpen && !e.IsRepeat) { ToggleDuo(); e.Handled = true; return; }
         if (e.Key == Key.F11) { ToggleWindow(); e.Handled = true; return; }
@@ -980,7 +986,7 @@ public partial class MainWindow : Window
         bool tuning = practice && selectedSong?.IsDemo == false;
         PadOptionList.ItemsSource = new[]
         {
-            "Return to track select",
+            firstStepShelf ? "All Songs" : "First Step   •   beginner songs",
             "Map USB pad panels",
             $"Background visibility   •   {new[] { "LOW", "BRIGHT", "MAX" }[videoLevel]}",
             tuning ? $"Practice BPM   •   {settings.Bpm:0.##}" : "Practice BPM   •   select an uncharted song",
@@ -1053,7 +1059,10 @@ public partial class MainWindow : Window
         if (calibrating) return;
         switch (PadOptionList.SelectedIndex)
         {
-            case 0: CloseOptions(); break;
+            case 0:
+                CloseOptions();
+                ToggleFirstStep();
+                break;
             case 1: OpenCalibration(null, automaticStart: false); break;
             case 2: videoLevel = (videoLevel + 1) % 3; ApplyVideoLevel(); UpdateOptions(2); break;
             case 5: ToggleWindow(); UpdateOptions(5); break;

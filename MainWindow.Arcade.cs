@@ -573,12 +573,12 @@ public partial class MainWindow
         awaitAttractNeutral = false;
         Attract.Visibility = Visibility.Visible;
         ScreenTitle.Text = "ATTRACT MODE";
-        ScreenSub.Text = "AUTOPLAY SONG DEMOS";
+        ScreenSub.Text = "HOW TO PLAY  /  AUTOPLAY DEMOS";
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
         attractDemo.StreakEffects = streakEffects;
         attractDemo.MusicLeds = timing.MusicLeds;
-        attractDemo.Start(librarySongs);
+        attractDemo.Start(allSongShelf);
     }
 
     private void EndAttract(bool preview)

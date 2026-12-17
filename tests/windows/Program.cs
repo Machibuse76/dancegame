@@ -46,6 +46,8 @@ internal static class Program
                 var scores = Get<Button>("WheelScores");
                 if (scores.ActualWidth < 80 || !scores.Content.ToString()!.Contains("HOLD ↓"))
                     throw new Exception("The pad score shortcut is not visible on the song wheel.");
+                if (Get<Button>("FirstStepButton").ActualWidth < 68)
+                    throw new Exception("The First Step entry does not fit on the song wheel.");
                 CheckChartLabel("P1");
                 if (duo) CheckChartLabel("P2");
             }

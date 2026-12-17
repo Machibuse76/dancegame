@@ -45,7 +45,7 @@ internal sealed class AttractSettings
 
 internal sealed class AttractPresentation
 {
-    private enum Phase { Off, Marquee, Loading, VideoLoading, Analyzing, Seeking, Demo }
+    private enum Phase { Off, Lesson, Marquee, Loading, VideoLoading, Analyzing, Seeking, Demo }
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly ScrollClock scroll = new();
     private readonly DuoDeck deck = new(1, "AUTOPLAY DEMO");
@@ -61,6 +61,10 @@ internal sealed class AttractPresentation
     private readonly TextBlock song = Text(17, Brushes.White);
     private readonly TextBlock cue = Text(20, Brushes.GreenYellow);
     private readonly Viewbox marquee;
+    private readonly AttractLessonView lesson = new() { Visibility = Visibility.Collapsed, Margin = new(8, 6, 8, 43) };
+    private readonly AttractLessonCycle lessonCycle = new();
+    private AttractCandidate? afterLesson;
+    private double lessonStart;
     private readonly CabinetMascot introMascot, danceMascot;
     private MascotBeat? beatMap;
     private readonly Border songPlaque;
@@ -129,6 +133,7 @@ internal sealed class AttractPresentation
         cue.Text = "STEP TO START   /   FREE PLAY";
         View.Children.Add(bottom);
         View.Children.Add(ledBars);
+        View.Children.Add(lesson);
         View.SizeChanged += (_, e) => Resize(e.NewSize);
     }
 
@@ -137,19 +142,35 @@ internal sealed class AttractPresentation
         Stop();
         playlist = new(tracks);
         index = -1;
-        ShowMarquee();
+        lessonCycle.Reset();
+        ShowLesson();
     }
 
     public void Stop()
     {
         phase = Phase.Off;
+        lesson.Visibility = Visibility.Collapsed;
+        afterLesson = null;
         CloseMedia();
         playlist = new([]);
+    }
+
+    private void ShowLesson(AttractCandidate? next = null)
+    {
+        CloseMedia();
+        phase = Phase.Lesson;
+        afterLesson = next;
+        lessonStart = clock.Elapsed.TotalSeconds;
+        picture.Source = null;
+        marquee.Visibility = deck.View.Visibility = songPlaque.Visibility = Visibility.Collapsed;
+        lesson.Tick(0);
+        lesson.Visibility = Visibility.Visible;
     }
 
     private void ShowMarquee()
     {
         phase = Phase.Marquee;
+        lesson.Visibility = Visibility.Collapsed;
         CloseMedia();
         picture.Source = null;
         marqueeShown = clock.Elapsed.TotalSeconds;
@@ -158,7 +179,7 @@ internal sealed class AttractPresentation
         deck.View.Visibility = songPlaque.Visibility = Visibility.Collapsed;
         title.Text = "STEP TO START";
         detail.Text = index % 2 == 0 ? "LOCAL SOLO OR TWO PLAYER  /  TAP AN ARROW TO ENTER"
-            : "WARM UP ON BASIC  /  PICK A SONG AND A CHART";
+            : "NEW HERE? TRY FIRST STEP ON THE SONG WHEEL";
         deadline = clock.Elapsed.TotalSeconds + 4;
     }
 
@@ -175,6 +196,18 @@ internal sealed class AttractPresentation
         }
         switch (phase)
         {
+            case Phase.Lesson:
+                double elapsed = now - lessonStart;
+                if (elapsed >= AttractLesson.Duration)
+                {
+                    var next = afterLesson;
+                    afterLesson = null;
+                    ShowMarquee();
+                    if (next is not null) StartCandidate(next);
+                    else deadline = now + .6;
+                }
+                else lesson.Tick(elapsed);
+                break;
             case Phase.Marquee:
                 if (now >= deadline) OpenNext();
                 break;
@@ -230,6 +263,12 @@ internal sealed class AttractPresentation
             deadline = clock.Elapsed.TotalSeconds + 4;
             return;
         }
+        if (lessonCycle.Before(next)) ShowLesson(next);
+        else StartCandidate(next);
+    }
+
+    private void StartCandidate(AttractCandidate next)
+    {
         index++;
         candidate = next;
         mediaIndex = 0;
@@ -321,9 +360,9 @@ internal sealed class AttractPresentation
         var tempo = await SongSoundtrack.TempoFor(track, path, 2);
         if (phase != Phase.Analyzing || music != opened) return;
         AttractPreview standard = default;
-        Chart chart = track.IsDemo ? Showcase.Charts[1] : Charts.Practice(1,
+        Chart chart = track.BuiltInCharts?[0] ?? (track.IsDemo ? Showcase.Charts[1] : Charts.Practice(1,
             track.ConfiguredBpm ? track.PracticeBpm : tempo?.Bpm ?? track.PracticeBpm,
-            track.ConfiguredFirstBeat ? track.FirstBeat : tempo?.FirstBeat ?? track.FirstBeat, duration);
+            track.ConfiguredFirstBeat ? track.FirstBeat : tempo?.FirstBeat ?? track.FirstBeat, duration));
         if (track.ChartPath is { } file)
         {
             try

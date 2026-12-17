@@ -12,6 +12,8 @@ public sealed class SongItem
     internal IReadOnlyList<string> PlaybackFiles => VideoPath is { Length: > 0 } video &&
         !string.Equals(video, FilePath, StringComparison.OrdinalIgnoreCase) ? [video, FilePath] : [FilePath];
     public bool IsDemo { get; init; }
+    internal IReadOnlyList<Chart>? BuiltInCharts { get; init; }
+    internal string? TrainingTip { get; init; }
     public double? PreviewStart { get; init; }
     public double? PreviewLength { get; init; }
     public double? AttractStart { get; init; }

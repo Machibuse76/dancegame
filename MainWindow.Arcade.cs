@@ -42,6 +42,7 @@ public partial class MainWindow
 
     private void InitializeArcade()
     {
+        for (int i = 0; i < initials.Length; i++) initials[i] = personalBest.Profiles[i];
         attractDemo = new AttractPresentation(attractSettings, (System.Windows.Media.ImageSource)FindResource("KickMascot"));
         Attract.Children.Add(attractDemo.View);
         Deactivated += (_, _) => { if (Attract.IsVisible) EndAttract(preview: false); };
@@ -499,11 +500,12 @@ public partial class MainWindow
         if (selectedSong is null) return "";
         var first = PlayerResult(r, failed, chart1);
         ArcadePlayerResult? second = r2 is null ? null : PlayerResult(r2, r2.Failed, chart2 ?? "CHART");
+        RecordPersonalBest(first, second);
         QueueLeaderboard(first, second);
         string local = "";
         if (chartKey1 is { } recordKey && records.Get(recordKey) is { } best)
             local = $"\nLOCAL BEST   {best.Initials} {best.Score:0000000}";
-        if (!records.LastSaveSucceeded || !leaderboard.LastSaveSucceeded) local += "\nLocal records couldn't be saved.";
+        if (!records.LastSaveSucceeded || !leaderboard.LastSaveSucceeded || !personalBest.LastSaveSucceeded) local += "\nLocal records couldn't be saved.";
         if (arcade is { Completed: false } set)
         {
             set.Record(selectedSong.Name, second is null ? [first] : [first, second]);
@@ -550,7 +552,7 @@ public partial class MainWindow
     private void EndInitials(bool save)
     {
         int index = initialsPlayer;
-        if (save) initials[index] = ScoreStore.NormalizeInitials(new string(entry));
+        if (save) SetCabinetInitials(index, new string(entry));
         initialsPlayer = -1;
         OpenOptions();
         UpdateOptions(index == 0 ? OptionP1Initials : OptionP2Initials);

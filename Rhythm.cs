@@ -159,7 +159,8 @@ internal sealed class Round
         5 => "×1.25", 6 => "×1.5", 7 => "×1.75", 8 => "×2", _ => ""
     };
     public int ComboBonus => Steps.Count == 0 ? 0 : (int)Math.Round(bonusQuarterPoints * 1_000_000d / (20d * Steps.Count));
-    public int FullComboBonus => finishedSong && !Failed && Steps.Count > 0 && Combo == Steps.Count ? 50_000 : 0;
+    public bool CompletedFullCombo => finishedSong && !Failed && Steps.Count > 0 && Combo == Steps.Count;
+    public int FullComboBonus => CompletedFullCombo ? 50_000 : 0;
     public int ArcadeScore => Score + ComboBonus + FullComboBonus;
     public bool Failed => Life <= 0;
     public event Action<Judge, bool>? Judged;

@@ -333,7 +333,7 @@ public partial class MainWindow : Window
         TrackProgress.Value = 0;
         Groove.Value = .65;
         GrooveValue.Text = "65%";
-        Groove.Foreground = Brushes.GreenYellow;
+        ResetGrooveReactions();
         Backdrop.Source = ReadImage(selectedSong.ImagePath);
         stageSourceIndex = 0;
         OpenStageSource();
@@ -355,6 +355,7 @@ public partial class MainWindow : Window
         round.Judged += ShowJudgement;
         SetupDuoRound();
         if (!inStage) return;
+        BeginPersonalBestChase();
         preRoll.Restart();
         if (confirmingExit) preRoll.Stop();
         else
@@ -406,12 +407,14 @@ public partial class MainWindow : Window
         if (started)
         {
             if (AdvancePlayers(now)) { ShowResults(true); return; }
+            UpdateGrooveReactions(now);
             if (feedbackUntil > 0 && now > feedbackUntil) { Feedback.Text = TimingCue.Text = ""; feedbackUntil = 0; }
             TrackProgress.Value = Math.Clamp(now / duration, 0, 1);
             CycleBackdrop(now);
         }
         double visualTime = started ? scrollClock.Advance(now, interfaceClock.Elapsed.TotalSeconds) : now;
         UpdateComboPlaques();
+        UpdatePersonalBestPace();
         DrawArcadeDecks(visualTime);
     }
 
@@ -434,7 +437,6 @@ public partial class MainWindow : Window
         Score.Text = round.ArcadeScore.ToString("0000000");
         Groove.Value = round.Life;
         GrooveValue.Text = $"{round.Life:P0}";
-        Groove.Foreground = round.Life < .25 ? Brushes.HotPink : Brushes.GreenYellow;
         feedbackUntil = Clock() + .65;
     }
 
@@ -928,6 +930,7 @@ public partial class MainWindow : Window
         if (confirmingExit) return;
         confirmingExit = true;
         UpdateComboPlaques();
+        UpdatePersonalBestPace();
         ClearHitEffects();
         StageIntro.Visibility = Visibility.Collapsed;
         stageLedResponse.Reset();
@@ -1330,8 +1333,7 @@ public partial class MainWindow : Window
             : arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
         Results.Visibility = Visibility.Visible;
         Footer.Text = ResultsControls;
-        bool fullCombo = (!failed && result.BestCombo == result.Steps.Count) ||
-            (other is { Failed: false } && other.BestCombo == other.Steps.Count);
+        bool fullCombo = (!failed && result.CompletedFullCombo) || other is { CompletedFullCombo: true };
         BeginGradeReveal(overallFailed, fullCombo, unlockedExtra);
     }
 
@@ -1339,6 +1341,7 @@ public partial class MainWindow : Window
     {
         inStage = started = confirmingExit = exitCandidate = settlingResults = false;
         UpdateComboPlaques();
+        UpdatePersonalBestPace();
         revealStarted = -1;
         stageBeat = null;
         StopStageLeds();
@@ -1362,6 +1365,7 @@ public partial class MainWindow : Window
         ClearStreak();
         ClearHitEffects();
         EndArcadeDecks();
+        ResetGrooveReactions();
         Stage.Visibility = Visibility.Collapsed;
     }
 

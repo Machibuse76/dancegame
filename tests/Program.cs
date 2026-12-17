@@ -667,6 +667,25 @@ Test("cabinet sound cues are distinct bounded PCM clips", () =>
     }
 });
 
+Test("arcade moment voice clips have safe priorities and one strongest result", () =>
+{
+    var clips = new CalloutLibrary(["Danger.mp3", "comeback.mp3", "New_Record.mp3", "marvelous full combo.mp3"]);
+    var low = RunCallout.Find("danger")!;
+    var back = RunCallout.Find("comeback")!;
+    var record = RunCallout.Find("new-record")!;
+    var top = RunCallout.Find("marvelous-full-combo")!;
+    var perfect = RunCallout.Find("perfect-full-combo")!;
+    Check(clips.Count == 4 && clips.Run(low)?.Priority == CalloutPriority.RunWarning);
+    Check(clips.Run(back)?.Priority == CalloutPriority.RunWarning && clips.Run(record)?.Priority == CalloutPriority.Result);
+    Check(clips.Run(top)?.Key == "marvelous-full-combo" && clips.Run(perfect) is null);
+    Check(RunCallout.Prefer(perfect, record) == record && RunCallout.Prefer(top, record) == top);
+    var gate = new CalloutGate();
+    Check(gate.TryStart(CalloutPriority.Break, 0));
+    Check(gate.TryStart(CalloutPriority.RunWarning, .1));
+    Check(!gate.TryStart(CalloutPriority.Streak, .2));
+    Check(gate.TryStart(CalloutPriority.Result, .3));
+});
+
 Test("hold up opens player modifiers only on the song wheel and does not browse on release", () =>
 {
     var menu = new Floor.MenuPress();
@@ -983,4 +1002,93 @@ Test("the visible multiplier is independent for each live player and disappears 
     Check(MultiplierPresentation.Tag(first, true) == "" && MultiplierPresentation.Tag(second, true) == "×1.25");
 });
 
+Test("Groove warning and comeback use per-player hysteresis and one cue per transition", () =>
+{
+    var p1 = new GrooveReaction();
+    var p2 = new GrooveReaction();
+    Check(p1.Update(.30, 1, true, true) == GrooveFrame.Normal);
+    Check(p1.Update(.25, 2, true, true) is { Moment: GrooveMoment.Danger, Cue: GrooveMoment.Danger });
+    Check(p2.Update(.65, 2, true, true) == GrooveFrame.Normal);
+    Check(p1.Update(.29, 2.5, true, true) is { Moment: GrooveMoment.Danger, Cue: GrooveMoment.Normal, Opacity: < 1 });
+    Check(p1.Update(.29, 2.5, true, false) is { Moment: GrooveMoment.Danger, Opacity: 1 });
+    Check(p1.Update(.42, 3, true, true) is { Moment: GrooveMoment.Comeback, Cue: GrooveMoment.Comeback });
+    Check(p1.Update(.44, 3.5, true, true) is { Moment: GrooveMoment.Comeback, Cue: GrooveMoment.Normal });
+    Check(p1.Update(.50, 5, true, true) == GrooveFrame.Normal);
+    Check(p1.Update(0, 6, false, true) == GrooveFrame.Normal);
+    p1.Reset();
+    Check(p1.Update(.26, 0, true, true) == GrooveFrame.Normal);
+});
+
+Test("full combo tiers use the lowest successful step judgment, including hold heads", () =>
+{
+    foreach (var (error, expected) in new[]
+    {
+        (.111, FullComboTier.Good), (.071, FullComboTier.Great),
+        (.037, FullComboTier.Perfect), (.013, FullComboTier.Marvelous)
+    })
+    {
+        var round = new Round([new Step(0, 1), new Step(1, 2, 3)]);
+        Check(round.Press(0, 1) && round.Press(1, 2 + error));
+        round.Advance(3);
+        Check(FullComboAward.Classify(round, false) == FullComboTier.None);
+        round.FinishSong();
+        Check(FullComboAward.Classify(round, false) == expected);
+        Check(round.FullComboBonus == 50_000 && round.Holds == 1);
+    }
+    var tiers = Enum.GetValues<FullComboTier>().Skip(1).ToArray();
+    Check(tiers.Select(FullComboAward.Label).Distinct().Count() == tiers.Length);
+    Check(tiers.Select(FullComboAward.Callout).Distinct().Count() == tiers.Length);
+});
+Test("full combo rejects early hold releases, partial songs, failed runs and empty charts", () =>
+{
+    var drop = new Round([new Step(0, 1, 2)]);
+    Check(drop.Press(0, 1));
+    drop.Release(0, 1.5);
+    drop.FinishSong();
+    Check(FullComboAward.Classify(drop, false) == FullComboTier.None);
+
+    var cleared = new Round([new Step(0, 1)]);
+    cleared.Press(0, 1);
+    Check(FullComboAward.Classify(cleared, false) == FullComboTier.None);
+    cleared.FinishSong();
+    Check(FullComboAward.Classify(cleared, true) == FullComboTier.None);
+    var empty = new Round([]);
+    empty.FinishSong();
+    Check(FullComboAward.Classify(empty, false) == FullComboTier.None);
+});
+
+Test("personal best pace follows judged notes, including the final ranked total", () =>
+{
+    Check(PersonalBestPace.Difference(800_000, 0, 0, 20) is null);
+    Check(PersonalBestPace.Difference(null, 100_000, 2, 20) is null);
+    Check(PersonalBestPace.Difference(800_000, 100_000, 2, 20) == 20_000);
+    Check(PersonalBestPace.Difference(800_000, 132_000, 4, 20) == -28_000);
+    Check(PersonalBestPace.Difference(800_000, 840_000, 20, 20) == 40_000);
+    Check(PersonalBestPace.Clear(null, 840_000, true) == PersonalBestClear.First);
+    Check(PersonalBestPace.Clear(800_000, 840_000, false) == PersonalBestClear.None);
+    Check(PersonalBestPace.Clear(800_000, 800_000, true) == PersonalBestClear.None);
+    Check(PersonalBestPace.Clear(800_000, 840_000, true) == PersonalBestClear.Improved);
+});
+Test("personal bests persist separately for exact charts and player initials, only on clears", () =>
+{
+    string path = Path.Combine(Path.GetTempPath(), $"arcade-pb-{Guid.NewGuid():N}.json");
+    try
+    {
+        var book = new PersonalBestBook(path);
+        Check(book.Profiles.SequenceEqual(new[] { "P1", "P2" }));
+        book.SetProfile(0, "ABC");
+        book.SaveClear("song-chart-1", "ABC", 810_000, true);
+        book.SaveClear("song-chart-1", "P2", 640_000, true);
+        book.SaveClear("song-chart-1", "ABC", 930_000, false);
+        book.SaveClear("song-chart-1", "ABC", 700_000, true);
+        book.SaveClear("song-chart-2", "ABC", 540_000, true);
+        book = new PersonalBestBook(path);
+        Check(book.Profiles.SequenceEqual(new[] { "ABC", "P2" }));
+        Check(book.Get("song-chart-1", "abc") == 810_000);
+        Check(book.Get("song-chart-1", "P2") == 640_000);
+        Check(book.Get("song-chart-2", "ABC") == 540_000);
+        Check(book.Get("song-chart-2", "P2") == 0);
+    }
+    finally { File.Delete(path); }
+});
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

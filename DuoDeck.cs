@@ -285,6 +285,7 @@ internal sealed class DuoDeck
         rail.Opacity = cue.Opacity = 0;
         streakBurst.Clear();
         cueAt = -1;
+        SetGrooveReaction(GrooveFrame.Normal);
         WriteScore();
     }
 
@@ -298,7 +299,20 @@ internal sealed class DuoDeck
             arcadeCaption.Foreground = tag.Length == 0 ? Brushes.LightSteelBlue : Brushes.Gold;
         }
         life.Value = round?.Life ?? .65;
-        life.Foreground = life.Value < .25 ? Brushes.HotPink : accent;
+        if (demoCaption) life.Foreground = life.Value < .25 ? Brushes.HotPink : accent;
+    }
+
+    public void SetGrooveReaction(GrooveFrame reaction)
+    {
+        // The autoplay demo owns its score caption; these are live-player cues.
+        if (demoCaption) return;
+        life.Opacity = reaction.Opacity;
+        (arcadeCaption.Text, arcadeCaption.Foreground, life.Foreground) = reaction.Moment switch
+        {
+            GrooveMoment.Danger => ("DANGER", Brushes.HotPink, Brushes.HotPink),
+            GrooveMoment.Comeback => ("YOU'RE BACK!", Brushes.Gold, Brushes.Gold),
+            _ => ("ARCADE SCORE", Brushes.LightSteelBlue, accent)
+        };
     }
 
     private void Place(int lane, Note note)

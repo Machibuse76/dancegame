@@ -49,6 +49,7 @@ public partial class MainWindow
         ResultMascotHost.Children.Add(resultMascot.View);
         GradeSeal1.RenderTransform = gradeStamp1;
         GradeSeal2.RenderTransform = gradeStamp2;
+        InitializeFullComboShow();
         Loaded += (_, _) => cabinetSounds.Load();
         Closed += (_, _) => cabinetSounds.Dispose();
     }
@@ -90,8 +91,7 @@ public partial class MainWindow
             (_, > 0) => $"FULL COMBO BONUS +{run.FullComboBonus:N0}",
             _ => "NO BONUS POINTS"
         };
-        string award = failed ? "FAILED" : run.BestCombo == run.Steps.Count ? "FULL COMBO!" : "CLEAR";
-        (first ? ResultsAward : ResultsAward2).Text = $"{award}  /  COMBO {run.BestCombo}";
+        SetFullComboAward(run, failed, first);
         int[] c = run.Counts;
         (first ? ResultBreakdown1 : ResultBreakdown2).Text =
             $"MARV {c[0]}  ·  PERF {c[1]}  ·  GREAT {c[2]}\nGOOD {c[3]}  ·  MISS {c[4]}  ·  HOLD OK {run.Holds}";
@@ -130,8 +130,10 @@ public partial class MainWindow
             ModeBadge.Text = resultFailed ? "FAILED" : "CLEAR";
             ResultControls.IsEnabled = true;
             Footer.Text = ResultsControls;
-            cabinetSounds.Play(extraEarned ? CabinetCue.Extra : resultFailed ? CabinetCue.Fail : CabinetCue.Clear);
-            announcer.Play(callouts.Result(resultFailed));
+            var bestComboTier = StrongestComboTier;
+            if (bestComboTier != FullComboTier.None) PlayRunCallout(FullComboAward.Callout(bestComboTier));
+            RevealPersonalBest();
+            PlayResultsAudio();
             if (pendingResultScoresPlayer != 0)
             {
                 int player = pendingResultScoresPlayer;
@@ -144,11 +146,13 @@ public partial class MainWindow
         gradeStamp1.ScaleX = gradeStamp1.ScaleY = s1;
         gradeStamp2.ScaleX = gradeStamp2.ScaleY = s2;
         resultMascot.Draw(Math.Min(hit, 1.5) * 2, resultPose);
+        PaintFullComboShow(hit);
         // If the result earned initials, show a beat of the grade first, then keep the pad flow.
         // Navigation may bring this same prompt up sooner, but can never skip it.
         if (elapsed >= PromptAfter)
         {
             revealStarted = -1;
+            PaintFullComboShow(double.PositiveInfinity);
             StartHighScorePrompts();
         }
     }
@@ -158,6 +162,7 @@ public partial class MainWindow
         if (ResultRevealPending) return true;
         if (!Results.IsVisible || qualifyingScores.Count == 0) return false;
         revealStarted = -1;
+        PaintFullComboShow(double.PositiveInfinity);
         if (!ScoreOverlay.IsVisible) StartHighScorePrompts();
         return true;
     }

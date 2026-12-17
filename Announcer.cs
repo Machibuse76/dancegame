@@ -4,8 +4,25 @@ using System.Text.RegularExpressions;
 
 namespace PacDancegameDemo;
 
-internal enum CalloutPriority { Judgement = 1, Ready, Go, Combo, Streak, Break, Result }
+internal enum CalloutPriority { Judgement = 1, Ready, Go, Combo, Streak, Break, RunWarning, Result }
 internal record CalloutClip(string Key, string Path, CalloutPriority Priority);
+
+internal sealed record RunCallout(string Key, CabinetCue Sound, int ResultRank)
+{
+    private static readonly RunCallout[] Definitions =
+    [
+        new("danger", CabinetCue.Danger, 0),
+        new("comeback", CabinetCue.Comeback, 0),
+        new("full-combo", CabinetCue.FullCombo, 1),
+        new("great-full-combo", CabinetCue.GreatFullCombo, 2),
+        new("perfect-full-combo", CabinetCue.PerfectFullCombo, 3),
+        new("new-record", CabinetCue.NewRecord, 4),
+        new("marvelous-full-combo", CabinetCue.MarvelousFullCombo, 5)
+    ];
+    public static RunCallout? Find(string key) => Array.Find(Definitions, cue => cue.Key == key);
+    public static RunCallout Prefer(RunCallout? current, RunCallout next) =>
+        current is null || next.ResultRank > current.ResultRank ? next : current;
+}
 
 // The catalog only knows filenames and game events; it can be tested without an audio device.
 internal sealed class CalloutLibrary
@@ -44,7 +61,7 @@ internal sealed class CalloutLibrary
     {
         string name = Regex.Replace(basename.Trim().ToLowerInvariant(), @"[\s_-]+", "-");
         if (Aliases.TryGetValue(name, out string? alias)) return alias;
-        if (FixedKeys.Contains(name)) return name;
+        if (FixedKeys.Contains(name) || RunCallout.Find(name) is not null) return name;
         int dash = name.IndexOf('-');
         if (dash < 1 || name[..dash] is not ("combo" or "streak") ||
             !int.TryParse(name.AsSpan(dash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count < 2) return null;
@@ -72,6 +89,9 @@ internal sealed class CalloutLibrary
     public CalloutClip? Ready() => Find("stage-ready", CalloutPriority.Ready);
     public CalloutClip? Go() => Find("stage-go", CalloutPriority.Go);
     public CalloutClip? Result(bool failed) => Find(failed ? "stage-failed" : "stage-clear", CalloutPriority.Result);
+
+    public CalloutClip? Run(RunCallout cue) =>
+        Find(cue.Key, cue.ResultRank == 0 ? CalloutPriority.RunWarning : CalloutPriority.Result);
 
     public CalloutClip? Preview()
     {

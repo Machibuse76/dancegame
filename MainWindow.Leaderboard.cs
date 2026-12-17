@@ -169,7 +169,9 @@ public partial class MainWindow
                 int rank = leaderboard.Enter(entry.Board, entry.Result, editor.Initials);
                 if (rank > 0)
                 {
-                    initials[entry.Player] = editor.Initials;
+                    SetCabinetInitials(entry.Player, editor.Initials);
+                    if (personalChase[entry.Player] is { } chase)
+                        personalBest.SaveClear(chase.Chart, editor.Initials, entry.Result.Score, entry.Result.Cleared);
                     if (entry.LegacyKey is { } key) records.Submit(key, song.Name, entry.Result, editor.Initials);
                     boardMessage = leaderboard.LastSaveSucceeded ? $"{editor.Initials}   /   RANK {rank:00}" :
                         "Score recorded for this session. The file couldn't be saved.";

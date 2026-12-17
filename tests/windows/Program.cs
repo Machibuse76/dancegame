@@ -117,6 +117,12 @@ internal static class Program
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";
                 Get<TextBlock>("StageIntroTrack").Text = new string('W', 70);
                 Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
+                Get<TextBlock>("GrooveLabel").Text = new[] { "GROOVE", "DANGER", "YOU'RE BACK!" }[i % 3];
+                Get<ProgressBar>("Groove").Opacity = i % 3 == 1 ? .7 : 1;
+                Get<Border>("P1PaceBadge").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
+                Get<Border>("P2PaceBadge").Visibility = i % 3 == 0 ? Visibility.Visible : Visibility.Collapsed;
+                Get<TextBlock>("P1PaceText").Text = "P1  PB  +999,999";
+                Get<TextBlock>("P2PaceText").Text = "P2  ON PB PACE";
                 Get<Border>("P1ComboPlaque").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Get<TextBlock>("P1ComboValue").Text = i % 3 == 0 ? "×1.75" : "×2";
                 Get<Border>("P2ComboPlaque").Visibility = i % 2 != 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -141,6 +147,7 @@ internal static class Program
             }
             Console.WriteLine($"PASS Windows WPF stage at {width:0}px");
         }
+        Get<Border>("P1PaceBadge").Visibility = Get<Border>("P2PaceBadge").Visibility = Visibility.Collapsed;
         Get<Grid>("DuoOverlay").Visibility = Visibility.Visible;
         Get<Canvas>("StageSurface").Visibility = Visibility.Collapsed;
         var duoSurface = Get<Canvas>("DuoSurface");
@@ -179,6 +186,21 @@ internal static class Program
             Get<TextBlock>("ResultBonus1").Text = "COMBO +823,000   ·   FULL COMBO +50,000";
             Get<TextBlock>("ResultArcade2").Text = "ARCADE  1463900";
             Get<TextBlock>("ResultBonus2").Text = "COMBO BONUS +463,900";
+            var setFullCombo = typeof(MainWindow).GetMethod("SetFullComboAward",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            // Drive the result badge through the same scored steps as normal play.
+            var roundType = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.Round")!;
+            var stepType = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.Step")!;
+            var steps = Array.CreateInstance(stepType, 1);
+            steps.SetValue(Activator.CreateInstance(stepType, [0, 1d, null]), 0);
+            var round = Activator.CreateInstance(roundType, [steps])!;
+            roundType.GetMethod("Press")!.Invoke(round, [0, 1d]);
+            roundType.GetMethod("FinishSong")!.Invoke(round, null);
+            setFullCombo.Invoke(window, [round, false, true]);
+            if (!Get<TextBlock>("ResultsAward").Text.Contains("MARVELOUS FULL COMBO"))
+                throw new Exception("The result card did not show the earned Full Combo tier.");
+            Get<Border>("P1RecordStamp").Visibility = Visibility.Visible;
+            Get<Border>("P2RecordStamp").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
             Layout(new Size(860, 480));
             foreach (string card in duo ? new[] { "GradeCard1", "GradeCard2" } : new[] { "GradeCard1" })
             {

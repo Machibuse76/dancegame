@@ -246,7 +246,7 @@ public partial class MainWindow : Window
         sourceLabel = "";
         TrackTitle.Text = song.Name;
         TrackIndex.Text = $"{songIndex + 1:00} / {librarySongs.Count:00}";
-        Cover.Source = ReadImage(song.ImagePath);
+        Cover.Source = ReadImage(song.ImagePath) ?? FrameJacket(song);
         practice = song.ChartPath is null && !song.IsDemo;
         settings = new() { Bpm = song.PracticeBpm, FirstBeatSeconds = song.FirstBeat };
         try

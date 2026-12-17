@@ -16,7 +16,7 @@ internal sealed class SongReel : Canvas
         nameof(Turn), typeof(double), typeof(SongReel), new PropertyMetadata(0d, (d, _) => ((SongReel)d).Place()));
     public double Turn { get => (double)GetValue(TurnProperty); set => SetValue(TurnProperty, value); }
 
-    private sealed record Card(int Slot, FrameworkElement View, ScaleTransform Scale, RotateTransform Rotate, TranslateTransform Translate);
+    private sealed record Card(int Slot, FrameworkElement View, Image Jacket, ScaleTransform Scale, RotateTransform Rotate, TranslateTransform Translate);
     private readonly List<Card> cards = [];
     private TextBlock? subtitle;
     private static readonly Brush Spool = Fill("#221948");
@@ -61,6 +61,12 @@ internal sealed class SongReel : Canvas
     public void UpdateDetails(string text)
     {
         if (subtitle is not null) subtitle.Text = text;
+    }
+
+    public void UpdateArtwork(int slot, ImageSource source)
+    {
+        if (cards.FirstOrDefault(card => card.Slot == slot) is { } card)
+            card.Jacket.Source = source;
     }
 
     private void Add(ReelEntry entry, bool animateShine)
@@ -119,7 +125,7 @@ internal sealed class SongReel : Canvas
         }
         else tile.IsHitTestVisible = false;
         view.RenderTransformOrigin = new Point(.5, .5);
-        var card = new Card(entry.Offset, view, new ScaleTransform(), new RotateTransform(), new TranslateTransform());
+        var card = new Card(entry.Offset, view, jacket, new ScaleTransform(), new RotateTransform(), new TranslateTransform());
         view.RenderTransform = new TransformGroup { Children = { card.Scale, card.Rotate, card.Translate } };
         Children.Add(view);
         cards.Add(card);

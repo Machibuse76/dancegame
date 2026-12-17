@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using PacDancegameDemo.Models;
 
 namespace PacDancegameDemo;
@@ -17,6 +18,10 @@ public partial class MainWindow
     private int drawnSong = int.MinValue;
     private AttractPreview hookTags;
     private readonly Dictionary<string, ImageSource> wheelArt = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly Dictionary<string, BitmapSource?> videoJackets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> videoJacketOrder = new();
+    private bool loadingJackets;
 
     private void MoveWheel(int direction)
     {
@@ -35,6 +40,7 @@ public partial class MainWindow
     private void InitializeSongWheel()
     {
         ReelHost.Children.Add(reel);
+        Menu.IsVisibleChanged += (_, _) => LoadVisibleJackets();
         reel.Browse += direction =>
         {
             lastActivity = interfaceClock.Elapsed.TotalSeconds;
@@ -63,18 +69,60 @@ public partial class MainWindow
         drawnSong = songIndex;
         var entries = SongWheelRules.ReelSlots(librarySongs.Count).Select(offset =>
         {
-            int i = SongWheelRules.Wrap(songIndex + offset, librarySongs.Count);
-            var item = i >= 0 ? librarySongs[i] : null;
+            var item = ReelSong(offset);
             return new ReelEntry(offset, item?.Name ?? "NO SONGS FOUND", Thumbnail(item));
         });
         reel.SetEntries(entries, info, wheelDirection);
         wheelDirection = 0;
+        LoadVisibleJackets();
+    }
+
+    private SongItem? ReelSong(int offset)
+    {
+        int i = SongWheelRules.Wrap(songIndex + offset, librarySongs.Count);
+        return i >= 0 && i < librarySongs.Count ? librarySongs[i] : null;
+    }
+
+    private static string? JacketVideo(SongItem? song) => song?.ImagePath is null ? song?.VideoPath : null;
+    private BitmapSource? FrameJacket(SongItem? song) =>
+        JacketVideo(song) is { } path && videoJackets.TryGetValue(path, out var frame) ? frame : null;
+
+    // Decode one at a time, starting with the selected track. Recheck the
+    // current wheel after each result so previously browsed songs don't queue up.
+    private async void LoadVisibleJackets()
+    {
+        if (loadingJackets) return;
+        loadingJackets = true;
+        try
+        {
+            while (Menu.IsVisible && !inStage && !Attract.IsVisible && !Dispatcher.HasShutdownStarted)
+            {
+                string? path = SongWheelRules.ReelSlots(librarySongs.Count)
+                    .OrderBy(offset => Math.Abs(offset))
+                    .Select(offset => JacketVideo(ReelSong(offset)))
+                    .FirstOrDefault(video => video is not null && !videoJackets.ContainsKey(video));
+                if (path is null) break;
+                var frame = await VideoJacket.ExtractAsync(path);
+                if (Dispatcher.HasShutdownStarted) break;
+                if (videoJacketOrder.Count >= 64) videoJackets.Remove(videoJacketOrder.Dequeue());
+                videoJacketOrder.Enqueue(path);
+                videoJackets[path] = frame;
+                if (frame is null) continue;
+                // Don't rebuild the reel or replay its animation when art arrives.
+                foreach (int offset in SongWheelRules.ReelSlots(librarySongs.Count))
+                    if (string.Equals(JacketVideo(ReelSong(offset)), path, StringComparison.OrdinalIgnoreCase))
+                        reel.UpdateArtwork(offset, frame);
+                if (string.Equals(JacketVideo(selectedSong), path, StringComparison.OrdinalIgnoreCase))
+                    Cover.Source = frame;
+            }
+        }
+        finally { loadingJackets = false; }
     }
 
     private ImageSource Thumbnail(SongItem? song)
     {
         var fallback = (ImageSource)FindResource("KickMascot");
-        if (song?.ImagePath is not { } path) return fallback;
+        if (song?.ImagePath is not { } path) return FrameJacket(song) ?? fallback;
         if (wheelArt.TryGetValue(path, out var image)) return image;
         image = (ImageSource?)ReadImage(path, 160) ?? fallback;
         if (wheelArt.Count >= 24) wheelArt.Remove(wheelArt.Keys.First());

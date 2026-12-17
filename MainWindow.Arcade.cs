@@ -596,6 +596,7 @@ public partial class MainWindow
         ScreenTitle.Text = "SELECT MUSIC";
         Footer.Text = MenuControls;
         UpdateArcadeMenu();
+        if (!arcadeClosing) LoadVisibleJackets();
         if (preview && !arcadeClosing) PreviewSong();
     }
 

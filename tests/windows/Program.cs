@@ -6,10 +6,33 @@ using PacDancegameDemo;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         var app = new App();
         app.InitializeComponent();
+        var jacketPath = typeof(MainWindow).GetMethod("JacketVideo", System.Reflection.BindingFlags.Static |
+            System.Reflection.BindingFlags.NonPublic)!;
+        object? VideoFor(string? art, string? video) => jacketPath.Invoke(null, new object[]
+        {
+            new PacDancegameDemo.Models.SongItem { Name = "Test", FilePath = "song.mp3", ImagePath = art, VideoPath = video }
+        });
+        if (!Equals(VideoFor(null, "clip.mp4"), "clip.mp4") || VideoFor("title.png", "clip.mp4") is not null ||
+            VideoFor(null, null) is not null)
+            throw new Exception("An explicit jacket must win, and only existing video entries should request a frame.");
+
+        var extractor = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.VideoJacket")!.GetMethod("ExtractAsync")!;
+        System.Windows.Media.Imaging.BitmapSource? Frame(string path)
+        {
+            var task = (Task<System.Windows.Media.Imaging.BitmapSource?>)extractor.Invoke(null, new object[] { path })!;
+            if (!task.Wait(TimeSpan.FromSeconds(15))) throw new Exception("The video thumbnail provider timed out.");
+            return task.GetAwaiter().GetResult();
+        }
+        if (Frame(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{Guid.NewGuid()}.mp4")) is not null)
+            throw new Exception("A missing video must not produce a file icon or a jacket.");
+        if (args.Length > 0 && Frame(System.IO.Path.GetFullPath(args[0])) is not { IsFrozen: true, PixelWidth: > 0, PixelHeight: > 0 })
+            throw new Exception("The supplied MP4 did not yield a usable frozen thumbnail.");
+        Console.WriteLine("PASS Video jacket precedence and missing-file fallback.");
+        if (args.Length > 0) Console.WriteLine("PASS Windows returned a real video thumbnail.");
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
         var fadeVeil = ((Grid)root).Children.OfType<System.Windows.Shapes.Rectangle>().Single(el => el.Name == "ScreenFadeVeil");

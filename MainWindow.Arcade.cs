@@ -9,7 +9,7 @@ public partial class MainWindow
     private const int OptionPlayers = 9, OptionInput = 10, OptionSwap = 11, OptionPair = 12,
         OptionCalibrate = 13, OptionOffset = 14, OptionSpeed = 15, OptionSet = 16,
         OptionP1Initials = 17, OptionP2Initials = 18, OptionShowAttract = 19, OptionAttractEnabled = 20,
-        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 25;
+        OptionAttractVolume = 21, OptionQuit = 22, OptionLeaderboard = 26;
     private readonly TimingSettings timing = TimingSettings.Load();
     private readonly CalibrationPanel calibration = new();
     private RawKeyboardPads? rawKeyboardPads;
@@ -196,11 +196,12 @@ public partial class MainWindow
         secondRound = new Round(p2.Steps);
         secondApproach = ScrollApproach(index, playerOptions[1]);
         chartKey2 = ScoreStore.ChartKey(selectedSong.FilePath, p2);
+        firstDeck.HitParticles = secondDeck.HitParticles = timing.HitParticles;
         firstDeck.Begin(round, PlayingChart.Text, soloOptions);
         secondDeck.Begin(secondRound, p2.Label, playerOptions[1]);
         secondRound.Judged += (judge, hold) =>
         {
-            secondDeck.Judged(judge, hold, streakEffects, interfaceClock.Elapsed.TotalSeconds);
+            secondDeck.Judged(judge, hold, streakEffects, interfaceClock.Elapsed.TotalSeconds, HitEffectsRunning);
             if (secondRound is not { } r2) return;
             if (!settlingResults && !confirmingExit && !r2.Failed && IsActive &&
                 callouts.Step(judge, hold, secondOldCombo, r2.Combo) is { Priority: > CalloutPriority.Judgement } cue)
@@ -222,6 +223,7 @@ public partial class MainWindow
         {
             DrawNotes(visualTime);
             DrawStreak(wall);
+            hitParticles.Tick(lanes, wall, timing.HitParticles);
         }
     }
 
@@ -577,6 +579,7 @@ public partial class MainWindow
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = "STEP ON A PAD OR PRESS ANY KEY TO ENTER TRACK SELECT";
         attractDemo.StreakEffects = streakEffects;
+        attractDemo.HitParticles = timing.HitParticles;
         attractDemo.MusicLeds = timing.MusicLeds;
         attractDemo.Start(allSongShelf);
     }

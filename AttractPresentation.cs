@@ -83,6 +83,7 @@ internal sealed class AttractPresentation
     public Grid View { get; } = new() { ClipToBounds = true };
     public bool Running => phase != Phase.Off;
     public bool StreakEffects { get; set; } = true;
+    public bool HitParticles { get => deck.HitParticles; set => deck.HitParticles = value; }
     public bool MusicLeds { get; set; } = true;
 
     public AttractPresentation(AttractSettings settings, ImageSource mascot)

@@ -934,4 +934,35 @@ Test("a missed note removes full combo eligibility without corrupting ranked sco
     Check(empty.FullComboBonus == 0);
 });
 
+Test("hit particles differ by judgment, fade quickly, and honor reduced motion", () =>
+{
+    Check(HitParticleFrame.At(Judge.Good, false, .03, true) is { Motif: HitMotif.Dust, Count: 4 });
+    Check(HitParticleFrame.At(Judge.Great, false, .03, true) is { Motif: HitMotif.Sparks, Count: 7 });
+    var start = HitParticleFrame.At(Judge.Perfect, false, .02, true)!.Value;
+    var end = HitParticleFrame.At(Judge.Perfect, false, .29, true)!.Value;
+    Check(start is { Motif: HitMotif.Starburst, Count: 11 } && end.Progress > start.Progress && end.Opacity < start.Opacity);
+    Check(HitParticleFrame.At(Judge.Marvelous, true, .34, true) is { Motif: HitMotif.HoldHalo, Count: 9 });
+    Check(HitParticleFrame.At(Judge.Marvelous, true, .36, true) is null);
+    Check(HitParticleFrame.At(Judge.Marvelous, true, .1, false) is null);
+    Check(HitParticleFrame.At(Judge.Miss, false, .02, true) is null);
+});
+Test("simultaneous panels and hold releases report the exact hit lanes without scoring changes", () =>
+{
+    var round = new Round([new(0, 1), new(3, 1), new(1, 2, 3)]);
+    var bank = new HitParticleBank();
+    var otherPlayer = new HitParticleBank();
+    double wall = 1;
+    round.Judged += (judge, hold) => bank.Emit(round.LastJudgedLane, judge, hold, wall);
+    Check(round.Press(0, 1) && round.Press(3, 1));
+    Check(bank.At(0, 1.03, true) is { Motif: HitMotif.Starburst } && bank.At(3, 1.03, true) is { Motif: HitMotif.Starburst });
+    Check(bank.At(1, 1.03, true) is null && otherPlayer.At(0, 1.03, true) is null);
+    wall = 2;
+    Check(round.Press(1, 2) && bank.At(1, 2.02, true) is null);
+    wall = 3;
+    round.Advance(3);
+    Check(bank.At(1, 3.02, true) is { Motif: HitMotif.HoldHalo } && round.Score == 1_000_000);
+    bank.Clear();
+    Check(bank.At(1, 3.02, true) is null);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -19,6 +19,21 @@ public partial class MainWindow
 
     private bool ResultRevealPending => revealStarted >= 0 && !revealHasLanded;
 
+    private bool HitEffectsRunning => started && !settlingResults && !confirmingExit && IsActive;
+
+    private void SetHitParticles(bool on)
+    {
+        timing.HitParticles = on;
+        timing.Save();
+    }
+
+    private void ClearHitEffects()
+    {
+        hitParticles.Clear();
+        firstDeck.ClearHitParticles();
+        secondDeck.ClearHitParticles();
+    }
+
     private void InitializeCabinetShow()
     {
         var art = (ImageSource)FindResource("KickMascot");

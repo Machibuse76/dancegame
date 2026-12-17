@@ -12,6 +12,7 @@ internal sealed class TimingSettings
     public TimingSettings() { }
     public int OffsetMs { get; set; }
     public bool MusicLeds { get; set; } = true;
+    public bool HitParticles { get; set; } = true;
     public double ScrollMultiplier { get; set; } = 1;
     public double JudgeTime(double audioSeconds) => audioSeconds - Math.Clamp(OffsetMs, -200, 200) / 1000d;
     public double Approach(double baseSeconds) => baseSeconds / (double.IsFinite(ScrollMultiplier) ? Math.Clamp(ScrollMultiplier, .5, 3) : 1);

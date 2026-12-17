@@ -21,6 +21,10 @@ internal static class Program
         Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;
         var field = Get<FrameworkElement>("FieldContrast");
         var targets = Get<Canvas>("Receptors");
+        var fxField = Get<Grid>("Field");
+        var particles = fxField.Children.OfType<FrameworkElement>().Single(el => el.Name == "SoloHitParticles");
+        if (particles.IsHitTestVisible || fxField.Children.IndexOf(particles) >= fxField.Children.IndexOf(Get<Canvas>("Notes")))
+            throw new Exception("Hit particles must stay behind arrows and should never intercept input.");
         var edgeLeds = Get<FrameworkElement>("StageLeds");
         var paintLeds = edgeLeds.GetType().GetMethod("Paint")!;
         void Layout(Size size)

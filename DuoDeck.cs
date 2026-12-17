@@ -40,6 +40,8 @@ internal sealed class DuoDeck
     private readonly List<PlayStep> expired = new();
     private readonly Streak streak = new();
     private readonly MilestoneBurst streakBurst = new();
+    private readonly HitParticleLayer particles = new();
+    public bool HitParticles { get; set; } = true;
     private readonly Brush accent;
     private readonly Rectangle backgroundShade = new() { IsHitTestVisible = false };
     private PlayerOptions modifiers = new();
@@ -94,6 +96,7 @@ internal sealed class DuoDeck
         field.Children.Add(targetLine);
         field.Children.Add(rail);
         field.Children.Add(streakBurst);
+        field.Children.Add(particles);
         field.Children.Add(notes);
         field.Children.Add(targets);
         field.Children.Add(feedbackBurst);
@@ -136,8 +139,8 @@ internal sealed class DuoDeck
         scorePanel.Width = Math.Max(0, width * .39 - 12);
         Canvas.SetLeft(scorePanel, width * .61);
         Canvas.SetTop(scorePanel, 7);
-        notes.Width = targets.Width = streakBurst.Width = field.Width;
-        notes.Height = targets.Height = streakBurst.Height = field.Height;
+        notes.Width = targets.Width = streakBurst.Width = particles.Width = field.Width;
+        notes.Height = targets.Height = streakBurst.Height = particles.Height = field.Height;
         layout = new(field.Width, field.Height, modifiers.Reverse);
         backgroundShade.Width = field.Width;
         backgroundShade.Height = field.Height;
@@ -167,6 +170,7 @@ internal sealed class DuoDeck
     public void Render(double visualTime, double approach, double wallTime)
     {
         if (round is null || !layout.Ready || failed) return;
+        particles.Tick(layout, wallTime, HitParticles);
         if (wallTime >= feedbackUntil) feedback.Text = "";
         bool active = showStreakEffects && streak.Tier > 0;
         int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
@@ -221,10 +225,11 @@ internal sealed class DuoDeck
         ComicArt.Light(receptors[lane], lane, pressed && !failed);
     }
 
-    public void Judged(Judge judge, bool hold, bool streakEffects, double wallTime)
+    public void Judged(Judge judge, bool hold, bool streakEffects, double wallTime, bool showHit = true)
     {
         if (round is null || failed) return;
         showStreakEffects = streakEffects;
+        if (HitParticles && showHit) particles.Emit(round.LastJudgedLane, judge, hold, wallTime);
         feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
         feedback.Foreground = ComicArt.Judgment(judge);
         feedbackUntil = wallTime + .62;
@@ -244,9 +249,12 @@ internal sealed class DuoDeck
         WriteScore();
     }
 
+    public void ClearHitParticles() => particles.Clear();
+
     public void MarkFailed()
     {
         failed = true;
+        particles.Clear();
         notes.Children.Clear();
         visible.Clear();
         for (int i = 0; i < 4; i++) SetPressed(i, false);
@@ -261,6 +269,7 @@ internal sealed class DuoDeck
     public void Clear()
     {
         failed = false;
+        particles.Clear();
         round = null;
         nextVisible = 0;
         notes.Children.Clear();

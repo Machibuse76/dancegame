@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     private LaneLayout lanes;
     private readonly Streak streak = new();
     private readonly MilestoneBurst streakBurst = new();
+    private readonly HitParticleLayer hitParticles = new() { Name = "SoloHitParticles" };
+    private const int OptionHitParticles = 25;
     private readonly ScrollClock scrollClock = new();
     private double streakCueStart = -1;
     private bool streakEffects = true;
@@ -91,6 +93,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializeScreenFades();
         Field.Children.Insert(Field.Children.IndexOf(Notes), streakBurst);
+        Field.Children.Insert(Field.Children.IndexOf(Notes), hitParticles);
         InitializeSongWheel();
         InitializeChartRadar();
         InitializeModifiers();
@@ -417,7 +420,9 @@ public partial class MainWindow : Window
     private void ShowJudgement(Judge judge, bool hold)
     {
         if (round is null) return;
-        if (duoRound) firstDeck.Judged(judge, hold, streakEffects, interfaceClock.Elapsed.TotalSeconds);
+        double wall = interfaceClock.Elapsed.TotalSeconds;
+        if (duoRound) firstDeck.Judged(judge, hold, streakEffects, wall, HitEffectsRunning);
+        else if (timing.HitParticles && HitEffectsRunning) hitParticles.Emit(round.LastJudgedLane, judge, hold, wall);
         TimingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= .025
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
@@ -557,6 +562,8 @@ public partial class MainWindow : Window
         PositionHud(RightHud, viewport.RightHud);
 
         lanes = viewport.Lanes with { Reverse = soloOptions.Reverse };
+        hitParticles.Width = lanes.Width;
+        hitParticles.Height = lanes.Height;
         if (!lanes.Ready) return;
         double arrowSize = lanes.ArrowSize;
         for (int i = 0; i < 4; i++)
@@ -922,6 +929,7 @@ public partial class MainWindow : Window
     {
         if (confirmingExit) return;
         confirmingExit = true;
+        ClearHitEffects();
         StageIntro.Visibility = Visibility.Collapsed;
         stageLedResponse.Reset();
         StageLeds.Paint(0, 0, timing.MusicLeds);
@@ -1014,6 +1022,7 @@ public partial class MainWindow : Window
             "Exit game",
             cabinetSounds.Volume == 0 ? "Cabinet sounds   •   MUTE" : $"Cabinet sounds   •   {cabinetSounds.Volume}%",
             $"Music LED bars   •   {(timing.MusicLeds ? "ON" : "OFF")}",
+            $"Hit particles   •   {(timing.HitParticles ? "ON" : "OFF")}",
             "Song high scores"
         };
         PadOptionList.SelectedIndex = row;
@@ -1045,6 +1054,7 @@ public partial class MainWindow : Window
         if (row == OptionSpeed) { timing.ScrollMultiplier = Math.Clamp(Math.Round(timing.ScrollMultiplier + delta * .1, 1), .5, 3); timing.Save(); }
         if (row == OptionSet) { arcadeOn = delta > 0; arcade = null; UpdateArcadeMenu(); }
         if (row == OptionAttractEnabled) { attractSettings.Enabled = delta > 0; attractSettings.Save(); }
+        if (row == OptionHitParticles) SetHitParticles(delta > 0);
         if (row == OptionMusicLeds) SetMusicLeds(delta > 0);
         if (row == OptionCabinetSound) cabinetSounds.SetVolume(cabinetSounds.Volume + delta * 5);
         if (row == OptionAttractVolume) { attractSettings.Volume = Math.Clamp(attractSettings.Volume + delta * 5, 0, 100); attractSettings.Save(); }
@@ -1104,6 +1114,7 @@ public partial class MainWindow : Window
                 UpdateOptions(OptionCabinetSound);
                 break;
             case OptionMusicLeds: SetMusicLeds(!timing.MusicLeds); UpdateOptions(OptionMusicLeds); break;
+            case OptionHitParticles: SetHitParticles(!timing.HitParticles); UpdateOptions(OptionHitParticles); break;
             case OptionLeaderboard: OpenSongScores(); break;
         }
     }
@@ -1349,6 +1360,7 @@ public partial class MainWindow : Window
         visible.Clear();
         retired.Clear();
         ClearStreak();
+        ClearHitEffects();
         EndArcadeDecks();
         Stage.Visibility = Visibility.Collapsed;
     }

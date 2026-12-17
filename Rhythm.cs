@@ -149,6 +149,7 @@ internal sealed class Round
     public int BestCombo { get; private set; }
     public int Holds { get; private set; }
     public double? LastTimingError { get; private set; }
+    public int LastJudgedLane { get; private set; } = -1;
     public double Life { get; private set; } = .65;
     public double Accuracy => Steps.Count == 0 ? 0 : Points / (double)(5 * Steps.Count);
     public int Score => (int)Math.Round(Accuracy * 1_000_000);
@@ -247,6 +248,7 @@ internal sealed class Round
         if (step.State == StepState.Holding) holding[step.Note.Lane] = null;
         step.State = StepState.Done;
         LastTimingError = judge == Judge.Miss ? null : step.TimingError;
+        LastJudgedLane = step.Note.Lane;
         Counts[(int)judge]++;
         int points = judge switch { Judge.Marvelous or Judge.Perfect => 5, Judge.Great => 4, Judge.Good => 2, _ => 0 };
         Points += points;

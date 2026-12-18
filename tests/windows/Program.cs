@@ -44,6 +44,22 @@ internal static class Program
         Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;
         var field = Get<FrameworkElement>("FieldContrast");
         var targets = Get<Canvas>("Receptors");
+        var videoFrame = Get<Grid>("BackdropFrame");
+        var video = Get<Image>("StageSoundtrackVideo");
+        if (!ReferenceEquals(video.Parent, videoFrame) || video.Stretch != System.Windows.Media.Stretch.UniformToFill ||
+            videoFrame.Children.IndexOf(video) >= videoFrame.Children.Count - 1 ||
+            Get<Border>("FieldContrast").Background is not System.Windows.Media.SolidColorBrush { Color.A: 0 })
+            throw new Exception("Music video must fill the shared background behind the transparent playfield.");
+        const System.Reflection.BindingFlags InstancePrivate =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var checkedDeck = typeof(MainWindow).GetField("firstDeck", InstancePrivate)!.GetValue(window)!;
+        var deckType = checkedDeck.GetType();
+        var deckField = (Canvas)deckType.GetField("field", InstancePrivate)!.GetValue(checkedDeck)!;
+        var deckFooter = (Border)deckType.GetField("footer", InstancePrivate)!.GetValue(checkedDeck)!;
+        deckType.GetMethod("Resize")!.Invoke(checkedDeck, [390d, 515d]);
+        if (deckField.Background is not System.Windows.Media.SolidColorBrush { Color.A: 0 } ||
+            Canvas.GetTop(deckField) + deckField.Height > Canvas.GetTop(deckFooter))
+            throw new Exception("The bottom score rail must not sit on top of the arrows.");
         var fxField = Get<Grid>("Field");
         var particles = fxField.Children.OfType<FrameworkElement>().Single(el => el.Name == "SoloHitParticles");
         if (particles.IsHitTestVisible || fxField.Children.IndexOf(particles) >= fxField.Children.IndexOf(Get<Canvas>("Notes")))

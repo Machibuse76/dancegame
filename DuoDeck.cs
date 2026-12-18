@@ -9,31 +9,34 @@ namespace PacDancegameDemo;
 // Presentation only: the main window owns the clock, input and the independent rounds.
 internal sealed class DuoDeck
 {
-    private const double HeaderHeight = 60;
+    private const double HeaderHeight = 46, FooterHeight = 43;
     private static readonly double[] Angles = [-90, 180, 0, 90];
     private static readonly Brush[] StreakColors = [Brushes.Transparent, Brushes.Aqua, Brushes.GreenYellow, Brushes.Orange, Brushes.HotPink];
-    private static readonly Brush Dark = Paint(255, 9, 15, 33);
+    private static readonly Brush Dark = Paint(221, 13, 11, 31);
     private readonly Canvas field = new() { ClipToBounds = true, UseLayoutRounding = false };
     private readonly Canvas notes = new() { IsHitTestVisible = false, UseLayoutRounding = false };
     private readonly Canvas targets = new() { IsHitTestVisible = false };
     private readonly Rectangle[] lanes = new Rectangle[4];
     private readonly Path[] receptors = new Path[4];
     private readonly bool[] down = new bool[4];
-    private readonly Border frame = new() { BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(12), IsHitTestVisible = false };
+    private readonly Border frame = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), IsHitTestVisible = false };
     private readonly Rectangle rail = new() { Height = 4, Opacity = 0 };
     private readonly Rectangle targetLine = new() { Height = 2 };
     private readonly StackPanel scorePanel = new();
+    private readonly Border footer = new() { Height = FooterHeight, Background = Dark,
+        BorderBrush = Brushes.SandyBrown, BorderThickness = new Thickness(0, 2, 0, 0) };
     private readonly TextBlock player = Label(16);
     private readonly TextBlock chart = Label(14);
     private readonly TextBlock score = Label(22);
     private readonly TextBlock arcadeCaption = Label(11);
+    private readonly TextBlock grooveStatus = Label(12);
     private readonly bool demoCaption;
     private readonly TextBlock combo = Label(22);
     private readonly TextBlock feedback = Label(26);
     private readonly Path feedbackBurst = new()
     {
         Data = ComicArt.Burst, Stretch = Stretch.Fill, Stroke = Brushes.Gold,
-        StrokeThickness = 1.8, Fill = ComicArt.Ink, Height = 46, IsHitTestVisible = false
+        StrokeThickness = 1.8, Fill = Paint(112, 37, 15, 51), Height = 46, IsHitTestVisible = false
     };
     private readonly TextBlock cue = Label(22);
     private readonly ProgressBar life = new() { Minimum = 0, Maximum = 1, Height = 6 };
@@ -71,31 +74,36 @@ internal sealed class DuoDeck
         player.Text = caption ?? $"PLAYER {playerNumber:00}";
         player.Foreground = accent;
         chart.Foreground = Brushes.LightSteelBlue;
-        score.Foreground = Brushes.White;
+        score.Foreground = accent;
         score.TextAlignment = arcadeCaption.TextAlignment = TextAlignment.Right;
+        chart.TextTrimming = TextTrimming.CharacterEllipsis;
         arcadeCaption.Text = "ARCADE SCORE";
         arcadeCaption.Foreground = Brushes.LightSteelBlue;
         arcadeCaption.Margin = new Thickness(0, 2, 0, 0);
         cue.Opacity = 0;
         feedback.TextAlignment = combo.TextAlignment = cue.TextAlignment = TextAlignment.Center;
         scorePanel.Children.Add(score);
-        scorePanel.Children.Add(life);
         scorePanel.Children.Add(arcadeCaption);
+        grooveStatus.TextAlignment = TextAlignment.Right;
+        Canvas.SetRight(grooveStatus, 12);
+        Canvas.SetTop(grooveStatus, 5);
         life.Foreground = accent;
         life.Background = Paint(255, 39, 49, 76);
-        View.Children.Add(new Border { Background = Dark, BorderBrush = accent, BorderThickness = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, chart, scorePanel } }, Name = "DeckHeader", Height = HeaderHeight });
+        View.Children.Add(new Border { Background = Dark, BorderBrush = Brushes.SandyBrown, BorderThickness = new Thickness(0, 0, 0, 2), CornerRadius = new CornerRadius(12, 12, 0, 0), Child = new Canvas { Children = { player, grooveStatus, life } }, Name = "DeckHeader", Height = HeaderHeight });
         View.Children.Add(field);
-        field.Background = Paint(152, 8, 13, 34);
+        footer.Child = new Canvas { Children = { chart, scorePanel } };
+        View.Children.Add(footer);
+        field.Background = Brushes.Transparent;
         field.Children.Add(backgroundShade);
         for (int i = 0; i < 4; i++)
         {
-            lanes[i] = new Rectangle { Fill = Paint((byte)(i % 2 == 0 ? 31 : 12), 101, 123, 199), Stroke = Paint(110, 88, 104, 165), StrokeThickness = .5 };
+            lanes[i] = new Rectangle { Fill = Paint((byte)(i % 2 == 0 ? 8 : 3), 122, 157, 224), Stroke = Paint(38, 168, 186, 234), StrokeThickness = .5 };
             field.Children.Add(lanes[i]);
             receptors[i] = ComicArt.NewArrow(i, true);
             targets.Children.Add(receptors[i]);
         }
         targetLine.Fill = accent;
-        targetLine.Opacity = .65;
+        targetLine.Opacity = .32;
         field.Children.Add(targetLine);
         field.Children.Add(rail);
         field.Children.Add(streakBurst);
@@ -110,7 +118,7 @@ internal sealed class DuoDeck
         });
         field.Children.Add(combo);
         field.Children.Add(cue);
-        frame.BorderBrush = accent;
+        frame.BorderBrush = Paint(64, 180, 171, 220);
         View.Children.Add(frame);
     }
 
@@ -132,16 +140,21 @@ internal sealed class DuoDeck
         View.Height = frame.Height = height;
         ((FrameworkElement)View.Children[0]).Width = width;
         field.Width = width;
-        field.Height = Math.Max(0, height - HeaderHeight);
+        field.Height = Math.Max(0, height - HeaderHeight - FooterHeight);
+        footer.Width = width;
+        Canvas.SetTop(footer, Math.Max(0, height - FooterHeight));
         Canvas.SetTop(field, HeaderHeight);
         Canvas.SetLeft(player, 12);
-        Canvas.SetTop(player, 8);
-        Canvas.SetTop(chart, 31);
+        Canvas.SetTop(player, 4);
+        life.Width = Math.Max(0, width - 24);
+        Canvas.SetLeft(life, 12);
+        Canvas.SetTop(life, 26);
+        Canvas.SetTop(chart, 10);
         Canvas.SetLeft(chart, 12);
         chart.Width = Math.Max(0, width * .58 - 12);
         scorePanel.Width = Math.Max(0, width * .39 - 12);
         Canvas.SetLeft(scorePanel, width * .61);
-        Canvas.SetTop(scorePanel, 7);
+        Canvas.SetTop(scorePanel, 0);
         notes.Width = targets.Width = streakBurst.Width = particles.Width = field.Width;
         notes.Height = targets.Height = streakBurst.Height = particles.Height = field.Height;
         layout = new(field.Width, field.Height, modifiers.Reverse);
@@ -307,11 +320,11 @@ internal sealed class DuoDeck
         // The autoplay demo owns its score caption; these are live-player cues.
         if (demoCaption) return;
         life.Opacity = reaction.Opacity;
-        (arcadeCaption.Text, arcadeCaption.Foreground, life.Foreground) = reaction.Moment switch
+        (grooveStatus.Text, grooveStatus.Foreground, life.Foreground) = reaction.Moment switch
         {
             GrooveMoment.Danger => ("DANGER", Brushes.HotPink, Brushes.HotPink),
             GrooveMoment.Comeback => ("YOU'RE BACK!", Brushes.Gold, Brushes.Gold),
-            _ => ("ARCADE SCORE", Brushes.LightSteelBlue, accent)
+            _ => ("", Brushes.LightSteelBlue, accent)
         };
     }
 

@@ -561,6 +561,7 @@ public partial class MainWindow : Window
         Canvas.SetTop(FieldContrast, StageViewport.MarginY);
         PositionHud(LeftHud, viewport.LeftHud);
         PositionHud(RightHud, viewport.RightHud);
+        Canvas.SetTop(RightHud, Math.Max(StageViewport.MarginY + 12, viewport.Height - 178));
 
         lanes = viewport.Lanes with { Reverse = soloOptions.Reverse };
         hitParticles.Width = lanes.Width;
@@ -1145,9 +1146,8 @@ public partial class MainWindow : Window
 
     private void ApplyVideoLevel()
     {
-        StageSoundtrackVideo.Opacity = BackdropVideo.Opacity = new[] { .42, .84, 1.0 }[videoLevel];
-        Backdrop.Opacity = new[] { .38, .73, .92 }[videoLevel];
-        FieldContrast.Background = new SolidColorBrush(Color.FromArgb(new byte[] { 166, 69, 32 }[videoLevel], 7, 9, 24));
+        StageSoundtrackVideo.Opacity = BackdropVideo.Opacity = new[] { .50, .94, 1.0 }[videoLevel];
+        Backdrop.Opacity = new[] { .42, .82, .96 }[videoLevel];
     }
 
     private static string AnnouncerProfilePath => IOPath.Combine(

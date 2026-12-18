@@ -54,7 +54,7 @@ internal sealed class AttractPresentation
     private readonly LedResponse ledResponse = new();
     private readonly Canvas canvas = new() { ClipToBounds = true, IsHitTestVisible = false };
     private readonly Grid mediaFrame = new() { ClipToBounds = true };
-    private readonly Image soundtrackPicture = new() { Stretch = Stretch.UniformToFill, Opacity = .68, Visibility = Visibility.Collapsed };
+    private readonly Image soundtrackPicture = new() { Stretch = Stretch.UniformToFill, Opacity = .91, Visibility = Visibility.Collapsed };
     private readonly Image picture = new() { Stretch = Stretch.UniformToFill, Opacity = .44 };
     private readonly TextBlock title = Text(48, Brushes.White);
     private readonly TextBlock detail = Text(18, Brushes.LightSteelBlue);

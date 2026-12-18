@@ -10,7 +10,7 @@ namespace PacDancegameDemo;
 internal static class ComicArt
 {
     public static readonly Geometry Arrow = Shape(
-        "M 45,7 Q 50,3 55,7 L 94,42 Q 99,48 94,53 Q 92,55 88,55 H 72 V 85 Q 72,95 62,95 H 38 Q 28,95 28,85 V 55 H 12 Q 6,55 5,50 Q 3,46 7,42 Z");
+        "M 47,5 Q 50,2 53,5 L 96,45 Q 100,50 96,54 L 83,67 Q 80,70 77,67 L 66,56 V 87 Q 66,94 60,96 H 40 Q 34,94 34,87 V 56 L 23,67 Q 20,70 17,67 L 4,54 Q 0,50 4,45 Z");
     public static readonly Geometry Burst = Shape(
         "M 1,49 L 14,34 8,10 30,23 37,1 51,16 66,2 72,20 95,8 90,32 99,46 87,58 96,86 73,74 66,98 51,82 35,96 29,76 6,88 14,65 Z");
     public static readonly System.Windows.Data.IValueConverter NonemptyText = new TextVisibility();
@@ -25,8 +25,10 @@ internal static class ComicArt
 
     public static readonly Brush Ink = Paint(255, 27, 16, 47);
     public static readonly Brush Paper = Paint(255, 255, 247, 221);
-    public static readonly Brush Receptor = Paint(230, 30, 19, 52);
+    public static readonly Brush Receptor = Paint(112, 9, 9, 21);
 
+    private static readonly Brush ReceptorRim = Paint(255, 234, 241, 255);
+    private static readonly DropShadowEffect ArrowKeyline = MakeArrowKeyline();
     private static readonly Brush[] Bright = [
         Brushes.Turquoise, Brushes.Gold, Paint(255, 202, 136, 255), Paint(255, 255, 111, 146)
     ];
@@ -41,8 +43,8 @@ internal static class ComicArt
         {
             StartPoint = new(.16, 0), EndPoint = new(.78, 1),
             GradientStops = {
-                new(Colors.White, 0), new(top, .22), new(top, .55),
-                new(Shade[i], .57), new(Shade[i], 1)
+                new(Colors.White, 0), new(top, .20), new(top, .44),
+                new(Shade[i], .46), new(Shade[i], 1)
             }
         };
         brush.Freeze();
@@ -56,14 +58,15 @@ internal static class ComicArt
     {
         Data = Arrow, Stretch = Stretch.Fill,
         Fill = receptor ? Receptor : Vinyl[lane],
-        Stroke = receptor ? Bright[lane] : Ink,
-        StrokeThickness = 3.5, StrokeLineJoin = PenLineJoin.Round
+        Stroke = receptor ? ReceptorRim : Ink,
+        StrokeThickness = 3.25, StrokeLineJoin = PenLineJoin.Round,
+        Effect = receptor ? ArrowKeyline : null
     };
 
     public static void Light(Path path, int lane, bool down)
     {
         path.Fill = down ? Vinyl[lane] : Receptor;
-        path.Stroke = down ? Paper : Bright[lane];
+        path.Stroke = down ? Paper : ReceptorRim;
         // Never change thickness on a press: the geometry stays put.
     }
 
@@ -94,6 +97,13 @@ internal static class ComicArt
         var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
         brush.Freeze();
         return brush;
+    }
+
+    private static DropShadowEffect MakeArrowKeyline()
+    {
+        var effect = new DropShadowEffect { Color = Colors.Black, ShadowDepth = 0, BlurRadius = 5, Opacity = .95 };
+        effect.Freeze();
+        return effect;
     }
 
     private static DropShadowEffect MakeShadow()

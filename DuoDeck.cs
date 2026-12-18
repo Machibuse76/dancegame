@@ -31,15 +31,15 @@ internal sealed class DuoDeck
     private readonly TextBlock arcadeCaption = Label(11);
     private readonly TextBlock grooveStatus = Label(12);
     private readonly bool demoCaption;
-    private readonly CabinetCombo combo = new() { Width = 202, Height = 48 };
-    private readonly TextBlock timingCue = Label(12);
-    private readonly CabinetType feedback = new() { GlyphHeight = 27, Height = 38 };
+    private readonly CabinetCombo combo = new() { Width = 240, Height = 55 };
+    private readonly TextBlock timingCue = Label(14);
+    private readonly CabinetType feedback = new() { GlyphHeight = 33, Height = 44 };
     private readonly Path feedbackBurst = new()
     {
         Data = ComicArt.Burst, Stretch = Stretch.Fill, Stroke = Brushes.Gold,
-        StrokeThickness = 1.8, Fill = Paint(112, 37, 15, 51), Height = 46, IsHitTestVisible = false
+        StrokeThickness = 1.8, Fill = Paint(112, 37, 15, 51), Height = 49, IsHitTestVisible = false
     };
-    private readonly CabinetType cue = new() { GlyphHeight = 12, Height = 18 };
+    private readonly CabinetType cue = new() { GlyphHeight = 15, Height = 22 };
     private readonly ProgressBar life = new() { Minimum = 0, Maximum = 1, Height = 6 };
     private readonly Dictionary<PlayStep, Note> visible = new();
     private readonly List<PlayStep> expired = new();
@@ -76,7 +76,7 @@ internal sealed class DuoDeck
         player.Foreground = accent;
         chart.Foreground = playerNumber == 1 ? Brushes.LightPink : Brushes.GreenYellow;
         score.Foreground = playerNumber == 1 ? Brushes.Cyan : Brushes.Orange;
-        score.GlyphHeight = demoCaption ? 18 : 27;
+        score.GlyphHeight = demoCaption ? 21 : 32;
         arcadeCaption.TextAlignment = TextAlignment.Right;
         chart.TextTrimming = TextTrimming.CharacterEllipsis;
         arcadeCaption.Text = "ARCADE SCORE";
@@ -84,7 +84,7 @@ internal sealed class DuoDeck
         arcadeCaption.Margin = new Thickness(0, 2, 0, 0);
         cue.Opacity = 0;
         timingCue.TextAlignment = TextAlignment.Center;
-        scorePanel.Children.Add(new Viewbox { Child = score, Height = demoCaption ? 26 : 38,
+        scorePanel.Children.Add(new Viewbox { Child = score, Height = demoCaption ? 26 : 39,
             StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right });
         if (demoCaption) scorePanel.Children.Add(arcadeCaption);
         grooveStatus.TextAlignment = TextAlignment.Right;
@@ -155,9 +155,9 @@ internal sealed class DuoDeck
         Canvas.SetTop(life, 26);
         Canvas.SetTop(chart, 10);
         Canvas.SetLeft(chart, 12);
-        chart.Width = Math.Max(0, width * .58 - 12);
-        scorePanel.Width = Math.Max(0, width * .39 - 12);
-        Canvas.SetLeft(scorePanel, width * .61);
+        chart.Width = Math.Max(0, width * .44 - 12);
+        scorePanel.Width = Math.Max(0, width * .54 - 12);
+        Canvas.SetLeft(scorePanel, width * .46);
         Canvas.SetTop(scorePanel, 0);
         notes.Width = targets.Width = streakBurst.Width = particles.Width = field.Width;
         notes.Height = targets.Height = streakBurst.Height = particles.Height = field.Height;
@@ -178,14 +178,14 @@ internal sealed class DuoDeck
         rail.Width = targetLine.Width = timingCue.Width = cue.Width = width;
         Canvas.SetTop(targetLine, layout.TargetBeam);
         Canvas.SetTop(rail, layout.Reverse ? field.Height - rail.Height : 0);
-        feedbackBurst.Width = Math.Min(205, width * .85);
+        feedbackBurst.Width = Math.Min(248, width * .85);
         Canvas.SetLeft(feedbackBurst, (width - feedbackBurst.Width) / 2);
-        feedback.Width = Math.Min(width, 191);
+        feedback.Width = Math.Min(width, 236);
         Canvas.SetLeft(feedback, (width - feedback.Width) / 2);
         var hud = PlayfieldReadouts.At(layout);
         Canvas.SetTop(feedbackBurst, hud.Judgment - 3);
         Canvas.SetTop(feedback, hud.Judgment + 3);
-        combo.Width = Math.Min(width, 202);
+        combo.Width = Math.Min(width, 240);
         Canvas.SetLeft(combo, (width - combo.Width) / 2);
         Canvas.SetTop(combo, hud.Combo);
         Canvas.SetTop(timingCue, hud.Timing);

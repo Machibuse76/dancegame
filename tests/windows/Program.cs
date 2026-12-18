@@ -157,6 +157,9 @@ internal static class Program
                     !xs.SequenceEqual(targets.Children.Cast<UIElement>().Select(Canvas.GetLeft)))
                     throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
             }
+            if (Get<CabinetType>("Score").GlyphHeight < 32 || Get<CabinetType>("Feedback").GlyphHeight < 32 ||
+                Get<CabinetCombo>("Combo").Height < 54 || Get<CabinetType>("StreakFlash").GlyphHeight < 15)
+                throw new Exception("The primary cabinet HUD text should stay large enough to read.");
             var scoreRail = Get<Border>("SoloScoreRail");
             var railBounds = scoreRail.TransformToAncestor(root).TransformBounds(new Rect(scoreRail.RenderSize));
             if (railBounds.Top < origin.Y + field.ActualHeight || railBounds.Bottom > size.Height ||

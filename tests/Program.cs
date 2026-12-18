@@ -1140,8 +1140,8 @@ Test("arcade HUD puts combo after judgment and score below the lane field at all
         {
             var field = viewport.Lanes with { Reverse = reverse };
             var places = PlayfieldReadouts.At(field);
-            Check(places.Judgment < places.Combo && places.Combo < places.Timing &&
-                  places.Timing < places.Milestone && places.Milestone + 24 <= field.Height);
+            Check(places.Combo - places.Judgment >= 46 && places.Timing - places.Combo >= 55 &&
+                  places.Timing < places.Milestone && places.Milestone + PlayfieldReadouts.MilestoneHeight <= field.Height);
         }
         Near(viewport.ScoreTop, StageViewport.MarginY + viewport.BoardHeight);
         Check(viewport.ScoreTop + StageViewport.ScoreRailHeight <= height);

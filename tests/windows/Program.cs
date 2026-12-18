@@ -77,6 +77,12 @@ internal static class Program
 
         Get<FrameworkElement>("Menu").Visibility = Visibility.Visible;
         Get<FrameworkElement>("Stage").Visibility = Visibility.Collapsed;
+        var songTimer = Get<Border>("SongTimerBadge");
+        var freePlayP1 = Get<Border>("WheelFreePlayP1");
+        var freePlayP2 = Get<Border>("WheelFreePlayP2");
+        songTimer.Visibility = freePlayP1.Visibility = freePlayP2.Visibility = Visibility.Visible;
+        Get<Image>("Cover").Source = new System.Windows.Media.DrawingImage(new System.Windows.Media.GeometryDrawing(
+            System.Windows.Media.Brushes.Teal, null, new System.Windows.Media.RectangleGeometry(new Rect(0, 0, 420, 200))));
         foreach (double width in new[] { 860d, 1280d, 1920d })
         {
             foreach (bool duo in new[] { false, true })
@@ -91,6 +97,14 @@ internal static class Program
                     throw new Exception("The pad score shortcut is not visible on the song wheel.");
                 if (Get<Button>("FirstStepButton").ActualWidth < 68)
                     throw new Exception("The First Step entry does not fit on the song wheel.");
+                Point timer = songTimer.TranslatePoint(new Point(), root);
+                Point one = freePlayP1.TranslatePoint(new Point(), root);
+                Point two = freePlayP2.TranslatePoint(new Point(), root);
+                var cover = Get<Image>("Cover");
+                if (timer.X < width * .70 || timer.Y + songTimer.ActualHeight > 98 ||
+                    one.Y < root.ActualHeight - 48 || one.X > width * .35 || two.X < width * .65 ||
+                    cover.ActualHeight < 60 || cover.Stretch != System.Windows.Media.Stretch.Uniform)
+                    throw new Exception("Select Music lost its header timer, bottom Free Play labels, or cover art.");
                 CheckChartLabel("P1");
                 if (duo) CheckChartLabel("P2");
             }
@@ -106,6 +120,7 @@ internal static class Program
                 throw new Exception($"Chart label does not fit the {player} card.");
         }
         Console.WriteLine("PASS Windows WPF chart cards fit at compact and wide widths.");
+        songTimer.Visibility = freePlayP1.Visibility = freePlayP2.Visibility = Visibility.Collapsed;
 
         Get<FrameworkElement>("Menu").Visibility = Visibility.Collapsed;
         Get<FrameworkElement>("Stage").Visibility = Visibility.Visible;

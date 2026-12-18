@@ -451,7 +451,7 @@ Test("song wheel wraps in both directions without duplicate jackets", () =>
     for (int count = 1; count <= 8; count++)
     {
         var slots = SongWheelRules.ReelSlots(count);
-        Check(slots.Count == Math.Min(5, count) && slots.Contains(0));
+        Check(slots.Count == Math.Min(SongWheelRules.WheelSlots, count) && slots.Contains(0));
         Check(slots.Select(slot => SongWheelRules.Wrap(slot, count)).Distinct().Count() == slots.Count);
     }
 });
@@ -465,8 +465,25 @@ Test("song drum foreshortens cards and curves them away on both sides", () =>
     Near(above.X, below.X);
     Near(above.Y + below.Y, 2 * front.Y);
     Check(far.X > below.X && below.X > front.X && far.Y > below.Y && below.Y > front.Y);
-    Check(above.Angle < 0 && below.Angle > 0 && far.Opacity < below.Opacity);
+    Check(above.Angle == 0 && below.Angle == 0 && far.Opacity < below.Opacity);
+    Check(SongWheelRules.VisibleSlots(190) == 5 && SongWheelRules.VisibleSlots(300) == 7);
+    var edge = SongWheelRules.ReelPose(3, 600, 300);
+    Check(edge.Y < 300 && edge.X < 600);
 });
+Test("song select gives 60 seconds after engagement, pauses on overlays, and commits once at neutral", () =>
+{
+    var clock = new SongSelectCountdown();
+    Check(!clock.Tick(0, true, false, true) && !clock.Tick(92, true, false, true) && clock.Seconds == 60);
+    Check(!clock.Tick(93, true, true, true) && clock.Armed && clock.Seconds == 60);
+    Check(!clock.Tick(143, true, false, true) && clock.Seconds == 10);
+    Check(!clock.Tick(144, false, false, true) && !clock.Tick(244, false, false, true));
+    Check(!clock.Tick(245, true, false, true) && clock.Seconds == 10);
+    Check(!clock.Tick(255, true, false, false) && clock.Seconds == 0);
+    Check(clock.Tick(255.5, true, false, true) && !clock.Tick(256, true, false, true));
+    clock.Reset(armed: true);
+    Check(!clock.Tick(400, true, false, true) && clock.Seconds == 60);
+});
+
 Test("song picker plays explicit hooks and clamps invalid cuts to playable audio", () =>
 {
     var tags = AttractPreview.FromSimfile("#SAMPLESTART:42;\n#SAMPLELENGTH:10;");

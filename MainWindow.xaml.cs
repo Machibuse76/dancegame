@@ -376,6 +376,7 @@ public partial class MainWindow : Window
         PollPad();
         RouteSecondMenu();
         PollCalibrationCancel();
+        UpdateSongSelection();
         UpdateAttract();
         preview.Tick(interfaceClock.Elapsed.TotalSeconds);
         if (inStage && stageOpening && interfaceClock.Elapsed.TotalSeconds >= stageOpenDeadline) OpenStageSource();
@@ -1422,6 +1423,7 @@ public partial class MainWindow : Window
         ModeBadge.Text = "FREE PLAY";
         Footer.Text = MenuControls;
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        ResetSongSelection();
         UpdateArcadeMenu();
         PreviewSong();
     }

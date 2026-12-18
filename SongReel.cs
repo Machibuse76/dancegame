@@ -3,12 +3,13 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using RibbonPath = System.Windows.Shapes.Path;
 
 namespace PacDancegameDemo;
 
 internal sealed record ReelEntry(int Offset, string Title, ImageSource Image);
 
-// A curved five-slot drum. Cards are measured only on resize; rotation and
+// A stepped seven-slot ribbon. Cards are measured only on resize; position and
 // scroll affect render transforms, so the adjacent cabinet controls stay put.
 internal sealed class SongReel : Canvas
 {
@@ -19,20 +20,21 @@ internal sealed class SongReel : Canvas
     private sealed record Card(int Slot, FrameworkElement View, Image Jacket, ScaleTransform Scale, RotateTransform Rotate, TranslateTransform Translate);
     private readonly List<Card> cards = [];
     private TextBlock? subtitle;
-    private static readonly Brush Spool = Fill("#221948");
-    private static readonly Brush Track = Fill("#65489E");
-    private static readonly Pen Rim = Stroke("#AE7BD7", 2);
-    private static readonly Pen Tick = Stroke("#FFC667", 2.4);
-    private static readonly Brush ShadowCard = Fill("#532E77");
-    private static readonly Brush FeaturedCard = Fill("#31194D");
-    private static readonly Brush Gold = Fill("#FFE17A");
-    private static readonly Brush SideInk = Fill("#F6E8FF");
+    private static readonly Brush Spool = Fill("#092B3D");
+    private static readonly Brush Gold = Fill("#FFF95A");
+    private static readonly Brush[] TrackInk = [Fill("#FF9567"), Fill("#FF77C9"), Fill("#AEFF67"), Fill("#85F2FF")];
+    private static readonly Brush ShadowCard = Ramp("#060B2A", "#076A78");
+    private static readonly Brush FeaturedCard = Ramp("#1848DA", "#00B9E0");
+    private static readonly Pen TrackLine = Stroke("#0B7F8A", 1);
+    private static readonly Pen Dot = Stroke("#45C9D7", 1.8);
+    private static readonly Pen CenterLine = Stroke("#17536A", 1);
+    private static readonly Geometry Ribbon = Shape("M 0,32 L 45,0 1000,0 1000,100 0,100 Z");
 
     public event Action<int>? Browse;
 
     public SongReel()
     {
-        Background = Fill("#281547");
+        Background = Spool;
         ClipToBounds = true;
         SnapsToDevicePixels = true;
         UseLayoutRounding = false;
@@ -74,12 +76,13 @@ internal sealed class SongReel : Canvas
         bool active = entry.Offset == 0;
         var title = new TextBlock
         {
-            Text = entry.Title, FontSize = active ? 31 : 22, TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center, Foreground = active ? MarqueeInk(animateShine) : SideInk
+            Text = entry.Title, FontSize = active ? 25 : 21, TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center, Foreground = active ? MarqueeInk(animateShine) : TrackInk[(entry.Offset + 8) % TrackInk.Length]
         };
         ComicArt.Lettering(title);
         var jacket = new Image { Source = entry.Image, Margin = new Thickness(3, 1, 8, 1), Stretch = Stretch.Uniform };
         var labels = new Grid { VerticalAlignment = VerticalAlignment.Center };
+
         labels.Children.Add(title);
         if (active)
         {
@@ -94,9 +97,9 @@ internal sealed class SongReel : Canvas
             labels.Children.Add(subtitle);
         }
         var face = new Grid();
-        face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(61) });
+        face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(47) });
         face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(active ? 28 : 16) });
+        face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(active ? 25 : 18) });
         face.Children.Add(jacket);
         Grid.SetColumn(labels, 1);
         face.Children.Add(labels);
@@ -108,13 +111,13 @@ internal sealed class SongReel : Canvas
         };
         Grid.SetColumn(glint, 2);
         face.Children.Add(glint);
-        var tile = new Border
+        var plate = new RibbonPath
         {
-            Background = active ? FeaturedCard : ShadowCard,
-            BorderBrush = active ? Gold : Fill("#BA80D6"), BorderThickness = new Thickness(active ? 3 : 2),
-            CornerRadius = new CornerRadius(active ? 16 : 13), Padding = new Thickness(6, 2, 5, 2),
-            Child = face, ClipToBounds = true
+            Data = Ribbon, Stretch = Stretch.Fill, Fill = active ? FeaturedCard : ShadowCard,
+            Stroke = active ? Gold : Fill("#36BCC7"), StrokeThickness = active ? 3 : 1.2, IsHitTestVisible = false
         };
+        var tile = new Grid { ClipToBounds = true, Children = { plate, face } };
+        face.Margin = new Thickness(15, 1, 8, 1);
         FrameworkElement view = tile;
         if (!active)
         {
@@ -137,8 +140,27 @@ internal sealed class SongReel : Canvas
     {
         foreach (var card in cards)
         {
-            card.View.Width = Math.Max(0, ActualWidth * .77);
-            card.View.Height = Math.Clamp(ActualHeight * .40, 53, 105);
+            card.View.Width = Math.Max(0, ActualWidth * .86);
+            card.View.Height = Math.Max(0, ActualHeight / SongWheelRules.VisibleSlots(ActualHeight) - 2);
+            if (card.View is Button { Content: Grid grid }) FitType(grid);
+            else if (card.View is Grid selected) FitType(selected);
+        }
+
+        void FitType(Grid tile)
+        {
+            var face = (Grid)tile.Children[1];
+            var labels = (Grid)face.Children[1];
+            var title = (TextBlock)labels.Children[0];
+            // Preserve all seven rows at compact cabinet heights.
+            double row = Math.Max(0, ActualHeight / SongWheelRules.VisibleSlots(ActualHeight) - 2);
+            bool active = labels.Children.Count == 2;
+            if (active)
+            {
+                var detail = (TextBlock)labels.Children[1];
+                detail.Visibility = row >= 32 ? Visibility.Visible : Visibility.Collapsed;
+                detail.FontSize = Math.Clamp(row * .22, 9, 12);
+            }
+            title.FontSize = Math.Clamp(row * (active && row >= 32 ? .46 : .68), 9, active ? 27 : 23);
         }
         Place();
         InvalidateVisual();
@@ -153,9 +175,11 @@ internal sealed class SongReel : Canvas
             card.Translate.X = pose.X - card.View.Width * .5;
             card.Translate.Y = pose.Y - card.View.Height * .5;
             card.Scale.ScaleX = pose.Scale;
-            card.Scale.ScaleY = pose.Scale * (1 - .09 * Math.Min(2, Math.Abs(slot)));
+            card.Scale.ScaleY = 1;
             card.Rotate.Angle = pose.Angle;
             card.View.Opacity = pose.Opacity;
+            card.View.Visibility = Math.Abs(slot) <= (SongWheelRules.VisibleSlots(ActualHeight) - 1) / 2d + .55
+                ? Visibility.Visible : Visibility.Hidden;
             card.View.IsHitTestVisible = card.Slot != 0 && pose.Opacity > .24;
             SetZIndex(card.View, (int)(100 - Math.Abs(slot) * 18) + (card.Slot == 0 ? 1 : 0));
         }
@@ -166,18 +190,27 @@ internal sealed class SongReel : Canvas
         base.OnRender(draw);
         double w = ActualWidth, h = ActualHeight;
         if (w <= 0 || h <= 0) return;
-        var axle = new Point(w * .94, h * .50);
-        draw.DrawEllipse(Spool, Rim, axle, w * .86, h * .65);
-        draw.DrawEllipse(null, Rim, axle, w * .78, h * .54);
-        draw.DrawEllipse(Track, null, axle, w * .61, h * .46);
-        draw.DrawEllipse(Spool, Rim, axle, w * .54, h * .39);
-        for (int i = -7; i <= 7; i++)
-        {
-            double radians = i * .132;
-            double c = Math.Cos(radians), s = Math.Sin(radians);
-            draw.DrawLine(Tick, new Point(axle.X - w * .81 * c, axle.Y + h * .58 * s),
-                new Point(axle.X - w * (.81 - (i % 2 == 0 ? .026 : .013)) * c, axle.Y + h * .56 * s));
-        }
+        // Scanlines and LEDs evoke the reference's right-hand selector rail.
+        double line = w - 12;
+        draw.DrawLine(TrackLine, new Point(line, 5), new Point(line, h - 5));
+        for (double y = 9; y < h - 4; y += 7)
+            draw.DrawLine(Dot, new Point(line - 3, y), new Point(line + 3, y));
+        draw.DrawLine(CenterLine, new Point(0, h / 2), new Point(w, h / 2));
+    }
+
+    private static Geometry Shape(string data)
+    {
+        var shape = Geometry.Parse(data);
+        shape.Freeze();
+        return shape;
+    }
+
+    private static Brush Ramp(string from, string to)
+    {
+        var paint = new LinearGradientBrush(
+            (Color)ColorConverter.ConvertFromString(from), (Color)ColorConverter.ConvertFromString(to), 0);
+        paint.Freeze();
+        return paint;
     }
 
     private static Brush MarqueeInk(bool animated)
@@ -186,9 +219,9 @@ internal sealed class SongReel : Canvas
         {
             StartPoint = new Point(0, .15), EndPoint = new Point(1, .8),
             GradientStops = {
-                new(Color.FromRgb(255, 225, 120), 0), new(Color.FromRgb(255, 225, 120), .32),
+                new(Color.FromRgb(217, 255, 255), 0), new(Color.FromRgb(217, 255, 255), .32),
                 new(Colors.White, .49), new(Color.FromRgb(156, 255, 245), .56),
-                new(Color.FromRgb(255, 225, 120), .72), new(Color.FromRgb(255, 225, 120), 1)
+                new(Color.FromRgb(158, 248, 255), .72), new(Color.FromRgb(158, 248, 255), 1)
             }
         };
         if (animated)

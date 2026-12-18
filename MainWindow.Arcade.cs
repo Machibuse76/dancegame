@@ -574,6 +574,7 @@ public partial class MainWindow
         floorMenu.Reset(UiMask);
         secondMenu.Reset(SecondMask);
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        ResetSongSelection(armed: preview && !arcadeClosing);
         ScreenTitle.Text = "SELECT MUSIC";
         Footer.Text = MenuControls;
         UpdateArcadeMenu();
@@ -590,7 +591,7 @@ public partial class MainWindow
         }
         if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || ModifiersOpen || PadOptions.IsVisible || ScoreOverlay.IsVisible ||
             calibratingTiming || arcade is not null || awaitAttractNeutral) return;
-        if (interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
+        if (!songSelectClock.Armed && interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
     }
 
     private void OnWakeAttract(object sender, MouseButtonEventArgs e) { if (WakeAttract()) e.Handled = true; }

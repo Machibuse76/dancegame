@@ -161,7 +161,13 @@
   <Grid Background="{StaticResource Cabinet}">
     <Grid.RowDefinitions><RowDefinition Height="98"/><RowDefinition/><RowDefinition Height="48"/></Grid.RowDefinitions>
     <Rectangle Grid.RowSpan="3" Fill="{StaticResource CabinetGrid}" IsHitTestVisible="False"/>
-    <Border Margin="14,9,14,0" Background="{StaticResource Steel}" BorderBrush="#FFF0C6" BorderThickness="3" CornerRadius="17" Effect="{StaticResource PanelShadow}">
+    <Border Margin="14,9,14,0" BorderThickness="3" CornerRadius="17" Effect="{StaticResource PanelShadow}">
+      <Border.Style><Style TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Steel}"/><Setter Property="BorderBrush" Value="#FFF0C6"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=SongTimerBadge}" Value="Visible">
+          <Setter Property="Background" Value="#FFF45B"/><Setter Property="BorderBrush" Value="#29D4D1"/>
+        </DataTrigger></Style.Triggers>
+      </Style></Border.Style>
       <Grid Margin="19,5">
         <StackPanel x:Name="MarqueeDirections" Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
           <Path Style="{StaticResource MarqueeArrow}" Fill="#49EBDC"><Path.RenderTransform><RotateTransform Angle="-90"/></Path.RenderTransform></Path>
@@ -171,11 +177,33 @@
         </StackPanel>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock x:Name="ScreenTitle" Text="SELECT MUSIC" FontSize="38" FontWeight="Black" FontFamily="{StaticResource ComicFont}"
-                     FontStyle="Italic" TextAlignment="Center" Foreground="#FFF2CD" Effect="{StaticResource PanelShadow}"/>
-          <TextBlock x:Name="ScreenSub" Text="SINGLE PLAY   /   4 PANEL" MaxWidth="420" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" TextAlignment="Center" Foreground="#CBFF6E"/>
+                     FontStyle="Italic" TextAlignment="Center">
+            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFF2CD"/>
+              <Setter Property="Effect" Value="{StaticResource PanelShadow}"/>
+              <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=SongTimerBadge}" Value="Visible">
+                <Setter Property="Foreground" Value="#07414A"/><Setter Property="Effect" Value="{x:Null}"/>
+              </DataTrigger></Style.Triggers>
+            </Style></TextBlock.Style>
+          </TextBlock>
+          <TextBlock x:Name="ScreenSub" Text="SINGLE PLAY   /   4 PANEL" MaxWidth="420" TextTrimming="CharacterEllipsis" TextAlignment="Center">
+            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+              <Setter Property="Foreground" Value="#CBFF6E"/>
+              <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=SongTimerBadge}" Value="Visible">
+                <Setter Property="Foreground" Value="#075C63"/>
+              </DataTrigger></Style.Triggers>
+            </Style></TextBlock.Style>
+          </TextBlock>
         </StackPanel>
         <Border x:Name="MarqueeMode" Style="{StaticResource DataBadge}" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="#FFDA55">
           <TextBlock x:Name="ModeBadge" Text="FREE PLAY" Style="{StaticResource Caption}" Foreground="#D8FF85"/>
+        </Border>
+        <Border x:Name="SongTimerBadge" Visibility="Collapsed" Width="106" Height="65" HorizontalAlignment="Right"
+                VerticalAlignment="Center" CornerRadius="9" BorderThickness="2" BorderBrush="#128B90" Background="#FFE735"
+                IsHitTestVisible="False" AutomationProperties.Name="Time to select a song">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="SELECT TIME" Foreground="#095257" FontSize="11" FontWeight="Black" TextAlignment="Center"/>
+            <local:CabinetType x:Name="SongTimerValue" Text="60" GlyphHeight="31" Foreground="#0B7073"/>
+          </StackPanel>
         </Border>
         <!-- The large bonus plaques float over the marquee, separate from note/deck geometry. -->
         <Grid MaxWidth="1140" HorizontalAlignment="Stretch" IsHitTestVisible="False">
@@ -205,7 +233,7 @@
 
     <Grid Grid.Row="1" Margin="28,15" x:Name="Menu" MaxWidth="1390">
       <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="6*"/></Grid.ColumnDefinitions>
-      <Border BorderBrush="#FFC4ED" BorderThickness="3" CornerRadius="16" Background="{StaticResource Steel}" Padding="16" Margin="0,0,18,0">
+      <Border BorderBrush="#4DFAE9" BorderThickness="3" CornerRadius="10" Background="#0A4258" Padding="12" Margin="0,0,12,0">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,9">
@@ -214,7 +242,7 @@
             <TextBlock Text="01  /  SELECT TRACK" Style="{StaticResource Caption}" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" Margin="0,0,5,0"/>
           </DockPanel>
-          <Border Grid.Row="1" ClipToBounds="True" Background="#63348E" CornerRadius="10">
+          <Border Grid.Row="1" ClipToBounds="True" Background="#0B253B" BorderBrush="#43D6D0" BorderThickness="1" CornerRadius="8">
             <Grid>
               <Rectangle Fill="{StaticResource CabinetGrid}"/>
               <Rectangle Fill="{StaticResource Stripe}" Opacity=".35"/>
@@ -246,7 +274,7 @@
       </Border>
       <Grid Grid.Column="1">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border BorderBrush="{StaticResource Stripe}" BorderThickness="0,0,0,2" Background="{StaticResource Steel}" Margin="0,0,0,5" Padding="14,7">
+        <Border BorderBrush="#36C0C8" BorderThickness="0,0,0,2" Background="#0B5063" Margin="0,0,0,4" Padding="12,4">
           <DockPanel>
             <TextBlock x:Name="TrackIndex" DockPanel.Dock="Right" Text="01 / 01" Foreground="#D5FF83" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
             <Button x:Name="WheelScores" DockPanel.Dock="Right" Content="HOLD ↓ SCORES" Padding="8,2" Margin="0,0,8,0" FontSize="12"
@@ -256,7 +284,7 @@
                        FontSize="23" FontWeight="Black" FontStyle="Italic"/>
           </DockPanel>
         </Border>
-        <Border Grid.Row="1" Background="#281547" CornerRadius="17" BorderBrush="#AC6CC4" BorderThickness="2"
+        <Border Grid.Row="1" Background="#092B3D" CornerRadius="7" BorderBrush="#31DBD4" BorderThickness="2"
                 ClipToBounds="True" PreviewMouseWheel="OnSongWheelScroll">
           <Grid x:Name="ReelHost" Margin="2" ClipToBounds="True"/>
         </Border>
@@ -621,8 +649,21 @@
     <Border Grid.Row="2" Margin="14,0,14,7" Background="{StaticResource Steel}" BorderBrush="#475CA4" BorderThickness="1"
             CornerRadius="6" Padding="13,0">
       <DockPanel LastChildFill="True">
-        <Border DockPanel.Dock="Left" Style="{StaticResource DataBadge}" Padding="8,3" Margin="0,0,12,0"
+        <Border x:Name="WheelFreePlayP1" Visibility="Collapsed" Width="140" Height="28"
+                DockPanel.Dock="Left" Margin="0,0,9,0" CornerRadius="4" Background="#FFEA64" IsHitTestVisible="False">
+          <local:CabinetType Text="P1 FREE PLAY" GlyphHeight="13" Foreground="#09575A"/>
+        </Border>
+        <Border x:Name="WheelFreePlayP2" Visibility="Collapsed" Width="140" Height="28"
+                DockPanel.Dock="Right" Margin="9,0,0,0" CornerRadius="4" Background="#FFEA64" IsHitTestVisible="False">
+          <local:CabinetType Text="P2 FREE PLAY" GlyphHeight="13" Foreground="#09575A"/>
+        </Border>
+        <Border DockPanel.Dock="Left" Padding="8,3" Margin="0,0,12,0"
                 BorderBrush="#88E1FF" VerticalAlignment="Center">
+          <Border.Style><Style TargetType="Border" BasedOn="{StaticResource DataBadge}">
+            <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=WheelFreePlayP1}" Value="Visible">
+              <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger></Style.Triggers>
+          </Style></Border.Style>
           <TextBlock Text="CONTROLS" FontWeight="Bold" FontSize="12" Foreground="#88E1FF"/>
         </Border>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">

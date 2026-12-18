@@ -4,24 +4,23 @@ internal static class SongWheelRules
 {
     public static int Wrap(int index, int count) => count <= 0 ? -1 : ((index % count) + count) % count;
 
-    public static IReadOnlyList<int> ReelSlots(int count) => count switch
+    public const int WheelSlots = 7;
+    public static int VisibleSlots(double height) => height < 218 ? 5 : WheelSlots;
+
+    public static IReadOnlyList<int> ReelSlots(int count)
     {
-        <= 1 => [0], // Zero songs still gets a centered placeholder.
-        2 => [0, 1],
-        3 => [-1, 0, 1],
-        4 => [-1, 0, 1, 2],
-        _ => [-2, -1, 0, 1, 2]
-    };
+        int shown = Math.Clamp(count, 1, WheelSlots);
+        return Enumerable.Range(-(shown - 1) / 2, shown).ToArray();
+    }
 
     public static (double X, double Y, double Scale, double Angle, double Opacity) ReelPose(
         double slot, double width, double height)
     {
-        double arc = Math.Clamp(slot, -2.82, 2.82) * Math.PI / 6;
-        double depth = Math.Cos(arc);
-        return (width * (.54 + .36 * (1 - depth)),
-            height * (.50 + .54 * Math.Sin(arc)),
-            .45 + .55 * depth, slot * 5.5,
-            Math.Clamp(1.31 - Math.Abs(slot) * .34, 0, 1));
+        double distance = Math.Min(4, Math.Abs(slot));
+        // The ribbon bends toward the right at the ends without rotating the text.
+        return (width * (.448 + .015 * distance + .006 * distance * distance),
+            height * .50 + slot * (height / VisibleSlots(height)),
+            1 - .022 * distance, 0, Math.Clamp(1.08 - .095 * distance, 0, 1));
     }
 
     public static (double Start, double End)? Hook(double duration, AttractPreview tags, AttractPreview overrides)
@@ -32,6 +31,34 @@ internal static class SongWheelRules
         double length = Math.Min(endLimit, Math.Clamp(Finite(overrides.Length) ?? Finite(tags.Length) ?? 12, 3, 25));
         double start = Math.Clamp(Finite(overrides.Start) ?? Finite(tags.Start) ?? duration * .27, 0, endLimit - length);
         return (start, start + length);
+    }
+}
+
+internal sealed class SongSelectCountdown
+{
+    public const int Duration = 60;
+    private double timeLeft = Duration, lastTime;
+    private bool wasVisible, fired;
+    public bool Armed { get; private set; }
+    public int Seconds => (int)Math.Ceiling(Math.Max(0, timeLeft));
+
+    public void Reset(bool armed = false)
+    {
+        timeLeft = Duration;
+        Armed = armed;
+        wasVisible = fired = false;
+    }
+
+    public bool Tick(double now, bool visible, bool engage, bool ready)
+    {
+        if (!double.IsFinite(now)) return false;
+        if (Armed && visible && wasVisible) timeLeft -= Math.Max(0, now - lastTime);
+        if (visible && engage) Armed = true;
+        lastTime = now;
+        wasVisible = visible;
+        if (!Armed || !visible || fired || timeLeft > 0 || !ready) return false;
+        fired = true;
+        return true;
     }
 }
 

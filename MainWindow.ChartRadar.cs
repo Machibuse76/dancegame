@@ -30,8 +30,8 @@ public partial class MainWindow
         content.Children.Add(chartRadarTwo.View);
         chartRadarBox = new Border
         {
-            Child = content, Background = new SolidColorBrush(Color.FromRgb(38, 21, 65)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(153, 110, 182)), BorderThickness = new(1),
+            Child = content, Background = new SolidColorBrush(Color.FromRgb(10, 42, 62)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(55, 172, 175)), BorderThickness = new(1),
             Padding = new(6, 3, 6, 2), Margin = new(0, 6, 0, 0), CornerRadius = new(8),
             Visibility = Visibility.Collapsed
         };
@@ -81,7 +81,7 @@ public partial class MainWindow
         {
             this.player = player;
             var accent = new SolidColorBrush(color);
-            var rail = new SolidColorBrush(Color.FromRgb(81, 55, 108));
+            var rail = new SolidColorBrush(Color.FromRgb(27, 90, 108));
             View.ColumnDefinitions.Add(new ColumnDefinition { Width = new(24) });
             View.ColumnDefinitions.Add(new ColumnDefinition());
             View.Children.Add(new TextBlock

@@ -65,6 +65,8 @@ This is two-player versus, not one-player Double or Pump's separate five-panel p
 - **View a table:** On the song wheel, **hold ↓** on either pad to open that player's selected song and chart. Tap ←/→ to switch charts and hold either side to return. You can also click **Scores**, press **F4**, or tap ← or ↓ on either pad after a clear or a fail. No demo scores are recorded.
 - After 35 seconds idle at Track Select, **Attract Mode** alternates the cabinet marquee with autoplay excerpts from the song library. **F3** or **Run attract demo now** starts it immediately. Tap a panel, press a key, or click the screen to stop the demo and return to Track Select without starting a game.
 
+The Select Music countdown allows 60 seconds once you start browsing or leave attract mode. It pauses while the window is inactive and while an options panel or scores is open. If time runs out, the selected playable song and chart start after the controls are released. The countdown stays idle on an untouched cabinet so the normal attract loop can start.
+
 ## Attract Mode excerpts
 
 An **11-second How to Play** shows a tap, a hold, and a jump at the start of the attract loop and once per rotation. Step on any panel to leave it. Windows reduced-motion settings show static examples instead.

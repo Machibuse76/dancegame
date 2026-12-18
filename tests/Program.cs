@@ -951,6 +951,13 @@ Test("the attract instructions show a tap, a draining hold, a jump and a clear s
     Check(AttractLesson.At(7.5, true) is { Scene: 2, Lanes: Floor.Left | Floor.Right, Hit: true });
     Check(AttractLesson.At(9, true) is { Scene: 3, Lanes: 0 });
     Check(AttractLesson.At(3.4, false) == AttractLesson.At(5.9, false));
+    Check(AttractLesson.At(.5, true).Feedback == AttractLessonFeedback.None);
+    Check(AttractLesson.At(1.5, true).Feedback == AttractLessonFeedback.Perfect);
+    Check(AttractLesson.At(4.9, true).Feedback == AttractLessonFeedback.Holding);
+    Check(AttractLesson.At(5.6, true).Feedback == AttractLessonFeedback.HoldOk);
+    Check(AttractLesson.At(7.5, true).Feedback == AttractLessonFeedback.Perfect);
+    Check(AttractLesson.At(10, true).Feedback == AttractLessonFeedback.None);
+    Check(AttractLesson.At(5.9, false).Feedback == AttractLessonFeedback.Holding);
     Check(AttractLesson.Duration == 11);
 });
 Test("the lesson repeats once each lap without altering the video-first rotation", () =>

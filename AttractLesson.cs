@@ -1,6 +1,13 @@
 namespace PacDancegameDemo;
 
-internal readonly record struct AttractLessonFrame(int Scene, int Lanes, bool Held, bool Hit, double Approach, double Tail = 1);
+internal enum AttractLessonFeedback { None, Perfect, Holding, HoldOk }
+
+internal readonly record struct AttractLessonFrame(int Scene, int Lanes, bool Held, bool Hit, double Approach, double Tail = 1)
+{
+    public AttractLessonFeedback Feedback => Scene == 3 || Approach > 0 ? AttractLessonFeedback.None
+        : !Held ? AttractLessonFeedback.Perfect
+        : Tail <= 0 ? AttractLessonFeedback.HoldOk : AttractLessonFeedback.Holding;
+}
 
 internal static class AttractLesson
 {

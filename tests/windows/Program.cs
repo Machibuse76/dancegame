@@ -18,6 +18,20 @@ internal static class Program
             T Find<T>(string name) where T : FrameworkElement => (T)cabinet.FindName(name);
             if (!Find<Grid>("Attract").IsVisible || Find<Border>("SongTimerBadge").IsVisible)
                 throw new Exception("A fresh launch must show attract mode, not the selection timer.");
+            var presentation = (Grid)Find<Grid>("Attract").Children.OfType<Grid>().Single();
+            var lesson = presentation.Children.OfType<Grid>().Single(g => g.GetType().Name == "AttractLessonView");
+            if (!lesson.IsVisible || lesson.IsHitTestVisible || lesson.ActualWidth < 300 ||
+                lesson.ActualHeight < 220 || lesson.Children[0] is not Viewbox { Child: Canvas lessonCanvas })
+                throw new Exception("The gameplay-styled attract lesson must fit the screen without intercepting the wake step.");
+            var lessonBoard = (Canvas)lessonCanvas.Children[0];
+            var lessonField = lessonBoard.Children.OfType<Canvas>().Single();
+            if (lessonField.Children.OfType<System.Windows.Shapes.Path>().Count() < 8 ||
+                !lessonField.Children.Cast<UIElement>().Any(el => el.GetType().Name == "HoldTrail") ||
+                !lessonField.Children.OfType<CabinetCombo>().Any())
+                throw new Exception("Attract must teach with the real arrows, hold trails, and combo readout.");
+            lesson.GetType().GetMethod("Tick")!.Invoke(lesson, [9.2d]);
+            if (((Canvas)lessonCanvas.Children[1]).Visibility != Visibility.Visible || lessonBoard.Visibility != Visibility.Hidden)
+                throw new Exception("The final step-to-start screen must replace the lesson board.");
             var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
                 PresentationSource.FromVisual(cabinet), Environment.TickCount, System.Windows.Input.Key.Enter)
             { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };

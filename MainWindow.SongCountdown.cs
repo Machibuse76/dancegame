@@ -19,7 +19,9 @@ public partial class MainWindow
 
     private void UpdateSongSelection()
     {
-        bool browsing = TrackSelectOpen && !mappingShortcuts && !Results.IsVisible;
+        bool waking = awaitAttractNeutral && Menu.IsVisible && !Attract.IsVisible &&
+            !PadOptions.IsVisible && !ModifiersOpen && !ScoreOverlay.IsVisible && !calibrating && !pairing && !calibratingTiming;
+        bool browsing = (TrackSelectOpen || waking) && !mappingShortcuts && !Results.IsVisible && !inStage;
         var visibility = browsing ? Visibility.Visible : Visibility.Collapsed;
         if (SongTimerBadge.Visibility != visibility)
         {
@@ -29,7 +31,7 @@ public partial class MainWindow
         // A held panel is still choosing: give its release action the first
         // chance to settle the track, and never launch from an overlay.
         bool expired = songSelectClock.Tick(interfaceClock.Elapsed.TotalSeconds, browsing && IsActive,
-            lastActivity > countdownActivityBaseline, (UiMask | SecondMask) == 0);
+            lastActivity > countdownActivityBaseline, !awaitAttractNeutral && (UiMask | SecondMask) == 0);
         int seconds = songSelectClock.Seconds;
         if (displayedSelectionSeconds != seconds)
         {

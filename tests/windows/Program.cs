@@ -10,6 +10,29 @@ internal static class Program
     {
         var app = new App();
         app.InitializeComponent();
+        if (args is ["--startup"])
+        {
+            var cabinet = new MainWindow { WindowState = WindowState.Normal };
+            cabinet.Show();
+            cabinet.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            T Find<T>(string name) where T : FrameworkElement => (T)cabinet.FindName(name);
+            if (!Find<Grid>("Attract").IsVisible || Find<Border>("SongTimerBadge").IsVisible)
+                throw new Exception("A fresh launch must show attract mode, not the selection timer.");
+            var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(cabinet), Environment.TickCount, System.Windows.Input.Key.Enter)
+            { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            cabinet.RaiseEvent(key);
+            const System.Reflection.BindingFlags StartupPrivate =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(MainWindow).GetMethod("UpdateSongSelection", StartupPrivate)!.Invoke(cabinet, null);
+            if (!key.Handled || Find<Grid>("Attract").IsVisible || Find<Grid>("Stage").IsVisible ||
+                !Find<Border>("SongTimerBadge").IsVisible || Find<CabinetType>("SongTimerValue").Text != "60")
+                throw new Exception("The wake button must be consumed, showing a fresh 60-second song wheel.");
+            cabinet.Close();
+            app.Shutdown();
+            Console.WriteLine("PASS launch attract, wake to wheel, and countdown without starting a song.");
+            return;
+        }
         var jacketPath = typeof(MainWindow).GetMethod("JacketVideo", System.Reflection.BindingFlags.Static |
             System.Reflection.BindingFlags.NonPublic)!;
         object? VideoFor(string? art, string? video) => jacketPath.Invoke(null, new object[]
@@ -172,8 +195,8 @@ internal static class Program
                     !xs.SequenceEqual(targets.Children.Cast<UIElement>().Select(Canvas.GetLeft)))
                     throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
             }
-            if (Get<CabinetType>("Score").GlyphHeight < 32 || Get<CabinetType>("Feedback").GlyphHeight < 32 ||
-                Get<CabinetCombo>("Combo").Height < 54 || Get<CabinetType>("StreakFlash").GlyphHeight < 15)
+            if (Get<CabinetType>("Score").GlyphHeight < 36 || Get<CabinetType>("Feedback").GlyphHeight < 39 ||
+                Get<CabinetCombo>("Combo").Height < 64 || Get<CabinetType>("StreakFlash").GlyphHeight < 18)
                 throw new Exception("The primary cabinet HUD text should stay large enough to read.");
             var scoreRail = Get<Border>("SoloScoreRail");
             var railBounds = scoreRail.TransformToAncestor(root).TransformBounds(new Rect(scoreRail.RenderSize));

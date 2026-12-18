@@ -416,22 +416,22 @@
               <local:CabinetType x:Name="Countdown" Foreground="#FFF2C6" GlyphHeight="59"/>
             </Viewbox>
             <Canvas x:Name="SoloReadouts" IsHitTestVisible="False">
-              <Grid x:Name="SoloJudgment" Width="254" Height="46">
+              <Grid x:Name="SoloJudgment" Width="291" Height="52">
                 <Path Data="{StaticResource ComicBurst}" Stretch="Fill" Fill="#73311349" Stroke="#D0FFDC81" StrokeThickness="1.6">
                   <Path.Style><Style TargetType="Path"><Style.Triggers>
                     <DataTrigger Binding="{Binding Text, ElementName=Feedback}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </Style.Triggers></Style></Path.Style>
                 </Path>
                 <Viewbox StretchDirection="DownOnly" Margin="13,2">
-                  <local:CabinetType x:Name="Feedback" GlyphHeight="34"/>
+                  <local:CabinetType x:Name="Feedback" GlyphHeight="40"/>
                 </Viewbox>
               </Grid>
-              <local:CabinetCombo x:Name="Combo" Width="240" Height="55"/>
-              <TextBlock x:Name="TimingCue" Width="154" FontSize="14" FontWeight="Bold" Foreground="#D8DCFA"
+              <local:CabinetCombo x:Name="Combo" Width="288" Height="64"/>
+              <TextBlock x:Name="TimingCue" Width="170" FontSize="16" FontWeight="Bold" Foreground="#D8DCFA"
                          Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
-              <Border x:Name="StreakBanner" Width="262" Height="27" Background="#B1321851" BorderThickness="1"
+              <Border x:Name="StreakBanner" Width="302" Height="30" Background="#B1321851" BorderThickness="1"
                       CornerRadius="6" Opacity="0">
-                <local:CabinetType x:Name="StreakFlash" GlyphHeight="15"/>
+                <local:CabinetType x:Name="StreakFlash" GlyphHeight="18"/>
               </Border>
             </Canvas>
           </Grid>
@@ -443,8 +443,8 @@
             <TextBlock Text="{Binding Text, ElementName=PlayingChart}" Foreground="#FFF1BB" VerticalAlignment="Center"
                        FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic" FontSize="16"
                        TextTrimming="CharacterEllipsis"/>
-            <Viewbox Grid.Column="1" Height="39" StretchDirection="DownOnly" HorizontalAlignment="Right">
-              <local:CabinetType x:Name="Score" GlyphHeight="33" Foreground="#68F1FF"
+            <Viewbox Grid.Column="1" Height="40" StretchDirection="DownOnly" HorizontalAlignment="Right">
+              <local:CabinetType x:Name="Score" GlyphHeight="36" Foreground="#68F1FF"
                          AutomationProperties.Name="Arcade score"/>
             </Viewbox>
           </Grid>

@@ -8,7 +8,7 @@ namespace PacDancegameDemo;
 public sealed class CabinetType : FrameworkElement
 {
     private const double Aspect = .81, Edge = .45;
-    private static readonly Pen Keyline = Outline(.22), ShadowLine = Outline(.40);
+    private static readonly Pen Keyline = Outline(.28), ShadowLine = Outline(.46);
     private string? drawn;
     private Geometry? lettering;
 

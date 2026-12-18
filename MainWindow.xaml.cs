@@ -119,7 +119,7 @@ public partial class MainWindow : Window
             BackdropVideo.Position = TimeSpan.Zero;
             BackdropVideo.Play();
         };
-        Loaded += (_, _) => { LoadTracks(); CompositionTarget.Rendering += Render; Activate(); Focus(); };
+        Loaded += StartCabinet;
         Deactivated += (_, _) =>
         {
             if (inStage && started && round is not null)
@@ -152,6 +152,16 @@ public partial class MainWindow : Window
             preview.Stop();
             BackdropVideo.Close();
         };
+    }
+
+    private void StartCabinet(object sender, RoutedEventArgs e)
+    {
+        Loaded -= StartCabinet;
+        LoadTracks();
+        Activate();
+        Focus();
+        StartAttract(); // The idle-attract toggle controls later idle returns, not startup.
+        CompositionTarget.Rendering += Render;
     }
 
     private void LoadTracks()

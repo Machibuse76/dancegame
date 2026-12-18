@@ -34,15 +34,15 @@ internal readonly record struct StageViewport(double Width, double Height)
 
 internal readonly record struct PlayfieldReadouts(double Judgment, double Combo, double Timing, double Milestone)
 {
-    public const double MilestoneHeight = 27;
+    public const double MilestoneHeight = 30;
 
     public static PlayfieldReadouts At(LaneLayout field)
     {
         double first = field.Height * .28;
         if (!field.Reverse)
             first = Math.Max(first, field.Target + field.ArrowSize / 2 + 5);
-        first = Math.Clamp(first, 0, Math.Max(0, field.Height - 122 - MilestoneHeight));
-        return new(first, first + 47, first + 104, first + 122);
+        first = Math.Clamp(first, 0, Math.Max(0, field.Height - 138 - MilestoneHeight));
+        return new(first, first + 52, first + 118, first + 138);
     }
 }
 

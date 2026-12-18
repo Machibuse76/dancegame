@@ -4,6 +4,19 @@ internal static class SongWheelRules
 {
     public static int Wrap(int index, int count) => count <= 0 ? -1 : ((index % count) + count) % count;
 
+    // Prefer Basic when the song supplies it; imported StepMania charts often call it Easy.
+    public static int DefaultChartIndex(IReadOnlyList<Chart> charts)
+    {
+        int easy = -1;
+        for (int i = 0; i < charts.Count; i++)
+        {
+            string name = charts[i].Name.Trim();
+            if (name.Equals("Basic", StringComparison.OrdinalIgnoreCase)) return i;
+            if (easy < 0 && name.Equals("Easy", StringComparison.OrdinalIgnoreCase)) easy = i;
+        }
+        return easy >= 0 ? easy : charts.Count > 0 ? 0 : -1;
+    }
+
     public const int WheelSlots = 7;
     public const double DefaultPreviewLength = 30;
     public static int VisibleSlots(double height) => height < 218 ? 5 : WheelSlots;

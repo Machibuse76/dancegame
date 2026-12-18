@@ -269,7 +269,7 @@ public partial class MainWindow : Window
                 ? PracticeNames.Select(n => new Chart(n, 0, settings.Bpm, [])).ToArray()
                 : Charts.ReadSm(simfile!);
             if (firstStepShelf && charts.Count > 1) charts = charts.Take(1).ToArray();
-            player1Index = charts.Count == 0 ? -1 : (practice ? Math.Min(1, charts.Count - 1) : 0);
+            player1Index = SongWheelRules.DefaultChartIndex(charts);
             player2Index = player1Index;
             StartButton.IsEnabled = SelectedChart is not null;
             MenuHint.Text = firstStepShelf ? song.TrainingTip ?? "PRACTICE THE FOUR DIRECTIONS"

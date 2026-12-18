@@ -445,6 +445,20 @@ Test("autoplay handles chords, holds and skipped render frames at original note 
     var untouched = new Round(cut.Steps);
     Check(untouched.Score == 0 && untouched.BestCombo == 0);
 });
+Test("song selection defaults to Basic, then Easy or the first available chart", () =>
+{
+    Chart basic = new("Basic", 3, 120, []);
+    Chart difficult = new("Difficult", 6, 120, []);
+    Chart beginner = new("Beginner", 1, 120, []);
+    Chart easy = new("Easy", 2, 120, []);
+    Check(SongWheelRules.DefaultChartIndex([basic, difficult, new("Expert", 9, 120, [])]) == 0);
+    Check(SongWheelRules.DefaultChartIndex([beginner, easy, basic with { Name = " bAsIc " }, difficult]) == 2);
+    Check(SongWheelRules.DefaultChartIndex([beginner, easy, difficult]) == 1);
+    Check(SongWheelRules.DefaultChartIndex([beginner]) == 0);
+    Check(SongWheelRules.DefaultChartIndex([difficult]) == 0);
+    Check(SongWheelRules.DefaultChartIndex([]) == -1);
+});
+
 Test("song wheel wraps in both directions without duplicate jackets", () =>
 {
     Check(SongWheelRules.Wrap(-1, 5) == 4 && SongWheelRules.Wrap(5, 5) == 0);

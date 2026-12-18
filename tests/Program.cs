@@ -487,16 +487,31 @@ Test("song select gives 60 seconds after engagement, pauses on overlays, and com
 Test("song picker plays explicit hooks and clamps invalid cuts to playable audio", () =>
 {
     var tags = AttractPreview.FromSimfile("#SAMPLESTART:42;\n#SAMPLELENGTH:10;");
-    Check(SongWheelRules.Hook(90, tags, default) == (42, 52));
-    Check(SongWheelRules.Hook(90, tags, new(15, null)) == (15, 25));
+    Check(SongWheelRules.Hook(90, tags, default) == (42, 72));
+    Check(SongWheelRules.Hook(90, tags, new(15, null)) == (15, 45));
     Check(SongWheelRules.Hook(90, tags, new(double.NaN, 7)) == (42, 49));
     var typical = SongWheelRules.Hook(100, default, default)!.Value;
     Near(typical.Start, 27);
-    Near(typical.End - typical.Start, 12);
+    Near(typical.End - typical.Start, 30);
     var shortTrack = SongWheelRules.Hook(2, tags, default)!.Value;
     Near(shortTrack.Start, 0);
     Check(shortTrack.End < 2 && SongWheelRules.Hook(.3, tags, default) is null);
 });
+Test("song-wheel preview rewinds its excerpt, fades at the seam and falls back on stalls", () =>
+{
+    Check(MenuPreviewLoop.At(60, 60, false) == PreviewAction.Rewind);
+    Check(MenuPreviewLoop.At(60, 60, true) == PreviewAction.Rewind);
+    Check(MenuPreviewLoop.At(40, 60, true) == PreviewAction.TryNextSource);
+    Check(MenuPreviewLoop.At(40, 60, false) == PreviewAction.KeepPlaying);
+    Check(!MenuPreviewLoop.ReachedStart(59.9, 30, 60));
+    Check(MenuPreviewLoop.ReachedStart(30.25, 30, 60));
+    Near(MenuPreviewLoop.Volume(30, 30, 60), 0);
+    Near(MenuPreviewLoop.Volume(40, 30, 60), .35);
+    Near(MenuPreviewLoop.Volume(60, 30, 60), 0);
+    Check(SongWheelRules.Hook(180, new(30, 42), default) == (30, 72));
+    Check(SongWheelRules.Hook(180, new(30, 42), new(40, 18)) == (40, 58));
+});
+
 Test("pad-to-join requires a distinct second pad and a fresh press", () =>
 {
     var gate = new PadJoinGate();

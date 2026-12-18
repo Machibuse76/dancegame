@@ -7,7 +7,7 @@ A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and ti
 ## Play
 
 1. On Windows, unzip the Windows build and run `PacDancegameDemo.exe`, or install .NET 8 and run `dotnet run --project pac-dancegame-demo.csproj`.
-2. Spin the curved **Song Wheel** with ↑/↓ (or the mouse wheel) and pick **Neon Circuit** or a track from your library. The active card shows BPM and chart count, with large P1/P2 difficulty cards, level meters, and any saved local best. Use ←/→ on each player's pad or the card's mouse buttons to change that player's chart. Pause on a song to hear a short hook. The selected jacket swings to the front and the lettering catches a quick shine; disabling Windows animations keeps the curve without the movement.
+2. Spin the curved **Song Wheel** with ↑/↓ (or the mouse wheel) and pick **Neon Circuit** or a track from your library. The active card shows BPM and chart count, with large P1/P2 difficulty cards, level meters, and any saved local best. Use ←/→ on each player's pad or the card's mouse buttons to change that player's chart. Stay on a song to hear a preview that loops about every 30 seconds. The selected jacket swings to the front and the lettering catches a quick shine; disabling Windows animations keeps the curve without the movement.
 3. Press Enter to start. Hit the four arrows as they reach the fixed targets at the top. For simultaneous steps, press both; for a hold, keep the lane down through the tail. Holds have a trail of smaller lane-colored arrows instead of a solid bar. The trail shimmers on approach, glows brighter while held, and ends in a pale outlined arrow. Turning off Windows animations leaves a static glow and sparkle pattern.
 4. The groove meter drops on misses. The results screen shows accuracy, score, grade, maximum combo, and completed holds.
 
@@ -73,13 +73,13 @@ An **11-second How to Play** shows a tap, a hold, and a jump at the start of the
 
 Demos play **about 40 seconds** by default. If any songs have playable video, the attract loop rotates through only those songs. When none can play with video, it falls back to audio-only demos with artwork. Autoplay doesn't award records, change the selected song, or count toward an arcade set. **Idle attract loop** and **Attract volume** are saved independently in Cabinet Options.
 
-Attract uses the configured preview start or `#SAMPLESTART` when available, otherwise it picks a playable section near the first third. Override individual demos without changing short song-wheel hooks:
+Attract uses the configured preview start or `#SAMPLESTART` when available, otherwise it picks a playable section near the first third. Override individual demos without changing song-wheel previews:
 
 ```json
 { "attractStartSeconds": 48.5, "attractLengthSeconds": 45 }
 ```
 
-Demos can be set to 5–60 seconds where the media permits. Videos with a separate soundtrack are limited by the shorter file. The Song Wheel keeps its own short preview lengths and reads `previewStartSeconds`, `previewLengthSeconds`, `#SAMPLESTART`, and `#SAMPLELENGTH` as before. Screen fades and visual demo fades respect the Windows animation setting and don't delay controls or scoring.
+Demos can be set to 5–60 seconds where the media permits. Videos with a separate soundtrack are limited by the shorter file. Song-wheel previews use a separate 30-second default and loop until you leave the selection. Use `previewStartSeconds` and `previewLengthSeconds` to override the hook. StepMania `#SAMPLESTART` sets the cue when no override is provided; a `#SAMPLELENGTH` longer than 30 seconds can extend it. Screen fades and visual demo fades respect the Windows animation setting and don't delay controls or scoring.
 
 ## Existing songs and charts
 

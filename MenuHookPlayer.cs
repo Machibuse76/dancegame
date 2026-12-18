@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Media;
 using PacDancegameDemo.Models;
 
@@ -48,7 +49,7 @@ internal sealed class MenuHookPlayer
         double position = media.Position.TotalSeconds;
         if (phase == Phase.Seeking)
         {
-            if (position >= Math.Max(0, start - .065) && position < end - .16)
+            if (MenuPreviewLoop.ReachedStart(position, start, end))
             {
                 phase = Phase.Playing;
                 deadline = now + end - position + 1;
@@ -56,9 +57,29 @@ internal sealed class MenuHookPlayer
             else if (now >= deadline) { Open(); return; }
         }
         if (phase != Phase.Playing) return;
-        if (position >= end || now >= deadline) { Stop(); return; }
-        media.Volume = .35 * Math.Min(Math.Clamp((position - start) / .19, 0, 1),
-            Math.Clamp((end - position) / .37, 0, 1));
+        switch (MenuPreviewLoop.At(position, end, now >= deadline))
+        {
+            case PreviewAction.Rewind: SeekAndPlay(media); break;
+            case PreviewAction.TryNextSource: Open(); break;
+            default: media.Volume = MenuPreviewLoop.Volume(position, start, end); break;
+        }
+    }
+
+    private void SeekAndPlay(MediaPlayer media)
+    {
+        if (player != media) return;
+        phase = Phase.Seeking;
+        deadline = time + 2.5;
+        try
+        {
+            media.Volume = 0;
+            media.Position = TimeSpan.FromSeconds(start);
+            if (player == media) media.Play();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or NotSupportedException)
+        {
+            if (player == media) Open();
+        }
     }
 
     private void Open()
@@ -83,9 +104,8 @@ internal sealed class MenuHookPlayer
                 return;
             }
             (start, end) = cut;
-            media.Position = TimeSpan.FromSeconds(start);
-            phase = Phase.Seeking;
-            deadline = time + 2.5;
+            SeekAndPlay(media);
+            if (player != media) return;
             OpenSource = path;
             SourceOpened?.Invoke(song, path);
         };
@@ -93,8 +113,10 @@ internal sealed class MenuHookPlayer
         media.MediaEnded += (_, _) =>
         {
             if (player != media) return;
-            if (phase is Phase.Opening or Phase.Seeking) Open();
-            else Stop();
+            if (phase == Phase.Playing) SeekAndPlay(media);
+            else if (phase == Phase.Opening) Open();
+            // A queued end event during a seek must not stop the next lap.
+            // The seek timeout still advances to the fallback if needed.
         };
         if (!SongSoundtrack.Open(media, path))
         {

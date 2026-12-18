@@ -5,6 +5,7 @@ internal static class SongWheelRules
     public static int Wrap(int index, int count) => count <= 0 ? -1 : ((index % count) + count) % count;
 
     public const int WheelSlots = 7;
+    public const double DefaultPreviewLength = 30;
     public static int VisibleSlots(double height) => height < 218 ? 5 : WheelSlots;
 
     public static IReadOnlyList<int> ReelSlots(int count)
@@ -28,10 +29,28 @@ internal static class SongWheelRules
         if (!double.IsFinite(duration) || duration < .65) return null;
         static double? Finite(double? n) => n is double v && double.IsFinite(v) ? v : null;
         double endLimit = duration - .12;
-        double length = Math.Min(endLimit, Math.Clamp(Finite(overrides.Length) ?? Finite(tags.Length) ?? 12, 3, 25));
+        // Keep intentional cabinet overrides. A short simfile sample is a cue
+        // for where the hook begins, not a limit on the new longer loop.
+        double requested = Finite(overrides.Length) ?? Math.Max(DefaultPreviewLength, Finite(tags.Length) ?? 0);
+        double length = Math.Min(endLimit, Math.Clamp(requested, 3, 60));
         double start = Math.Clamp(Finite(overrides.Start) ?? Finite(tags.Start) ?? duration * .27, 0, endLimit - length);
         return (start, start + length);
     }
+}
+
+internal enum PreviewAction { KeepPlaying, Rewind, TryNextSource }
+
+internal static class MenuPreviewLoop
+{
+    public static PreviewAction At(double position, double end, bool timedOut) =>
+        position >= end ? PreviewAction.Rewind : timedOut ? PreviewAction.TryNextSource : PreviewAction.KeepPlaying;
+
+    public static bool ReachedStart(double position, double start, double end) =>
+        position >= Math.Max(0, start - .065) &&
+        position <= Math.Min(end - .16, start + .75);
+
+    public static double Volume(double position, double start, double end) =>
+        .35 * Math.Min(Math.Clamp((position - start) / .19, 0, 1), Math.Clamp((end - position) / .37, 0, 1));
 }
 
 internal sealed class SongSelectCountdown

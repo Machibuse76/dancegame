@@ -25,7 +25,7 @@ public partial class MainWindow
 
     private void MoveWheel(int direction)
     {
-        if (librarySongs.Count < 2 || !TrackSelectOpen) return;
+        if (librarySongs.Count < 2 || !TrackSelectOpen || MarathonWheelLocked) return;
         wheelDirection = librarySongs.Count == 2 ? 1 : direction;
         songIndex = SongWheelRules.Wrap(songIndex + direction, librarySongs.Count);
         cabinetSounds.Play(CabinetCue.Wheel);
@@ -35,7 +35,7 @@ public partial class MainWindow
     private bool TrackSelectOpen => Menu.IsVisible && !inStage && !Attract.IsVisible && !awaitAttractNeutral &&
         !ModifiersOpen && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !calibrating && !pairing && !calibratingTiming;
 
-    private bool CanJoin => IsActive && TrackSelectOpen && !duo && arcade is null;
+    private bool CanJoin => IsActive && TrackSelectOpen && !duo && arcade is null && marathon is null;
 
     private void InitializeSongWheel()
     {
@@ -143,7 +143,7 @@ public partial class MainWindow
 
     private void MoveChart(int player, int move)
     {
-        if (!TrackSelectOpen || charts.Count == 0 || (player == 2 && !duo)) return;
+        if (!TrackSelectOpen || MarathonWheelLocked || charts.Count == 0 || (player == 2 && !duo)) return;
         if (player == 2)
             player2Index = Math.Clamp(player2Index + move, 0, charts.Count - 1);
         else
@@ -173,8 +173,8 @@ public partial class MainWindow
             hint.Text = chart is null ? $"{player} DIFFICULTY" :
                 $"{player} {(practice ? "PRACTICE" : "DIFFICULTY")}  •  {index + 1}/{charts.Count}";
             AutomationProperties.SetName(meter, rating is int rank ? $"{player} difficulty level {rank}" : $"{player} difficulty unrated");
-            back.IsEnabled = index > 0;
-            next.IsEnabled = index >= 0 && index < charts.Count - 1;
+            back.IsEnabled = !MarathonWheelLocked && index > 0;
+            next.IsEnabled = !MarathonWheelLocked && index >= 0 && index < charts.Count - 1;
         }
     }
 

@@ -123,8 +123,11 @@ public partial class MainWindow
         if (!revealHasLanded)
         {
             revealHasLanded = true;
-            ResultsTitle.Text = resultFailed ? "STAGE FAILED" : GradeCard2.Visibility == Visibility.Visible ? "VERSUS RESULTS" : "STAGE CLEAR!";
-            RevealCaption.Text = extraEarned ? "EXTRA STAGE UNLOCKED!" : resultPose == MascotPose.FullCombo ? "FULL COMBO!" : "";
+            ResultsTitle.Text = marathonChampion ? "GRAND CHAMPION!" : resultFailed ? "STAGE FAILED"
+                : GradeCard2.Visibility == Visibility.Visible ? "VERSUS RESULTS" : "STAGE CLEAR!";
+            RevealCaption.Text = marathonChampion ? (marathon?.MaxDifficulty == true ? "MAX-DIFFICULTY LAP CLEARED" : "MAX DIFFICULTY UNLOCKED")
+                : marathonFailed ? "MARATHON OVER"
+                : extraEarned ? "EXTRA STAGE UNLOCKED!" : resultPose == MascotPose.FullCombo ? "FULL COMBO!" : "";
             ResultsAwards.Opacity = ResultMascotHost.Opacity = 1;
             ResultsBadges.Visibility = Visibility.Visible;
             ModeBadge.Text = resultFailed ? "FAILED" : "CLEAR";
@@ -133,6 +136,7 @@ public partial class MainWindow
             var bestComboTier = StrongestComboTier;
             if (bestComboTier != FullComboTier.None) PlayRunCallout(FullComboAward.Callout(bestComboTier));
             RevealPersonalBest();
+            if (marathonChampion) PlayRunCallout("grand-champion");
             PlayResultsAudio();
             if (pendingResultScoresPlayer != 0)
             {

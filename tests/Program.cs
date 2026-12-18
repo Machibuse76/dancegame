@@ -385,6 +385,52 @@ Test("Neon Circuit has three bounded authored difficulty charts", () =>
     }
     Check(list[2].Steps.Any(n => n.Tail is not null));
 });
+Test("marathon visits each song once, ramps in thirds, then loops at maximum", () =>
+{
+    var run = new MarathonSession(6, 0);
+    var random = new Random(376);
+    var clear = new ArcadePlayerResult("basic", 900000, 10, true, false);
+    var seen = new HashSet<int>();
+    int first = 4, last = first;
+    for (int i = 0; i < 6; i++)
+    {
+        Check(run.ChartIndex(0, 5, 0) == i / 2);
+        int song = i == 0 ? first : run.Next(random)!.Value;
+        Check(seen.Add(song));
+        Check(run.Record(song, clear) && !run.Record(song, clear));
+        last = song;
+    }
+    Check(run.LapComplete && run.Next(random) is null && run.Total(0) == 5400000);
+    Check(run.StartNextLap() && run.Lap == 2 && run.Total(0) == 0 && run.Cleared == 0);
+    Check(!run.StartNextLap() && run.Next(random) != last && run.ChartIndex(0, 5, 0) == 4);
+    Check(run.ChartIndex(0, 1, 0) == 0 && run.ChartIndex(-1, 0, 0) == -1);
+});
+
+Test("marathon versus tracks separate scores and a cabinet failure ends the run", () =>
+{
+    var run = new MarathonSession(3, 0, 1);
+    var clear = new ArcadePlayerResult("chart", 800000, 10, true, false);
+    var fail = clear with { Score = 300000, Cleared = false };
+    Check(run.ChartIndex(0, 4, 0) == 0 && run.ChartIndex(0, 4, 1) == 1);
+    Check(run.Record(0, fail, clear));
+    Check(run.Cleared == 1 && run.Total(0) == 0 && run.Total(1) == 800000 && run.Clears(1) == 1);
+    Check(run.ChartIndex(0, 4, 0) == 1 && run.ChartIndex(0, 4, 1) == 2);
+    Check(!run.Record(1, fail, fail) && run.RunOver && !run.LapComplete && run.Next(new Random(3)) is null);
+});
+
+Test("marathon skips unavailable songs without credit and a one-song shelf continues", () =>
+{
+    var run = new MarathonSession(3, 0);
+    var clear = new ArcadePlayerResult("basic", 750000, 10, true, false);
+    var random = new Random(3);
+    Check(run.ExcludeUnavailable(0) && !run.Record(0, clear));
+    Check(run.Record(1, clear) && run.Next(random) == 2);
+    Check(!run.ExcludeUnavailable(1) && run.ExcludeUnavailable(2) && run.LapComplete);
+    Check(run.Cleared == 1 && run.Count == 1 && run.Total(0) == 750000);
+    Check(run.StartNextLap() && run.Next(random) == 1);
+    Check(run.ExcludeUnavailable(1) && !run.LapComplete && run.Next(random) is null);
+});
+
 Test("arcade sets continue after failure and keep each player's total", () =>
 {
     var set = new ArcadeSession(2);

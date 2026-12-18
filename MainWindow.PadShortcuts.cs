@@ -124,7 +124,7 @@ public partial class MainWindow
         }
         else if (save) message = "No pad selected. Nothing changed.";
         OpenOptions();
-        Footer.Text = MenuControls;
+        Footer.Text = CurrentMenuControls;
         UpdateOptions(OptionPadShortcuts);
         ResetPadMenus();
         PadHelp.Text = message;

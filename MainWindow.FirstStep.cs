@@ -47,7 +47,7 @@ public partial class MainWindow
 
     private void ToggleFirstStep()
     {
-        if (!TrackSelectOpen || !allSongShelf.Any(song => song.IsDemo)) return;
+        if (!TrackSelectOpen || MarathonWheelLocked || !allSongShelf.Any(song => song.IsDemo)) return;
         if (!firstStepShelf) lastAllSong = selectedSong;
         firstStepShelf = !firstStepShelf;
         librarySongs = firstStepShelf

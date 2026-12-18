@@ -99,7 +99,7 @@ public partial class MainWindow : Window
         InitializeModifiers();
         InitializeArcade();
         InitializeCabinetShow();
-        Footer.Text = MenuControls;
+        Footer.Text = CurrentMenuControls;
         LoadBindings();
         LoadShortcutBindings();
         LoadAnnouncerVolume();
@@ -271,6 +271,7 @@ public partial class MainWindow : Window
             if (firstStepShelf && charts.Count > 1) charts = charts.Take(1).ToArray();
             player1Index = SongWheelRules.DefaultChartIndex(charts);
             player2Index = player1Index;
+            ApplyMarathonChart();
             StartButton.IsEnabled = SelectedChart is not null;
             MenuHint.Text = firstStepShelf ? song.TrainingTip ?? "PRACTICE THE FOUR DIRECTIONS"
                 : practice && !song.IsDemo ? "+ / −  BPM   •   [ / ]  FIRST BEAT (25 ms)" : "STEP ON THE BEAT";
@@ -328,12 +329,13 @@ public partial class MainWindow : Window
         Stage.Visibility = Visibility.Visible;
         StopStageLeds();
         ApplyRoundModifiers();
-        ScreenTitle.Text = CabinetShow.StageTitle(arcade);
+        ScreenTitle.Text = marathon is null ? CabinetShow.StageTitle(arcade) : "MARATHON";
         StageIntro.Visibility = stageMascot.View.Visibility = Visibility.Collapsed;
-        StageIntroTitle.Text = ScreenTitle.Text;
+        StageIntroTitle.Text = marathon is null ? ScreenTitle.Text : MarathonStageTitle;
         StageIntroTrack.Text = selectedSong.Name;
         stageBeat = null;
-        ScreenSub.Text = duoRound ? "LOCAL VERSUS   /   2 PLAYERS" : "PLAYER 01   /   SINGLE PLAY";
+        ScreenSub.Text = marathon is { } run ? $"{MarathonStageTitle}   /   {run.Count} SONGS"
+            : duoRound ? "LOCAL VERSUS   /   2 PLAYERS" : "PLAYER 01   /   SINGLE PLAY";
         ModeBadge.Text = "IN PLAY";
         Footer.Text = StageControls;
         PlayingTitle.Text = selectedSong.Name;
@@ -386,6 +388,7 @@ public partial class MainWindow : Window
         PollPad();
         RouteSecondMenu();
         PollCalibrationCancel();
+        TickMarathonResults();
         UpdateSongSelection();
         UpdateAttract();
         preview.Tick(interfaceClock.Elapsed.TotalSeconds);
@@ -1038,7 +1041,11 @@ public partial class MainWindow : Window
         if (wasOpen) announcer.Stop();
         PadOptions.Visibility = Visibility.Collapsed;
         floorMenu.Reset(UiMask);
-        if (wasOpen) PreviewSong();
+        if (wasOpen)
+        {
+            if (Menu.IsVisible && !Attract.IsVisible) Footer.Text = CurrentMenuControls;
+            PreviewSong();
+        }
     }
 
     private void UpdateOptions(int row)
@@ -1062,7 +1069,7 @@ public partial class MainWindow : Window
             "Calibrate timing",
             $"Timing correction   •   {timing.OffsetMs:+0;-0;0} ms",
             $"Scroll speed   •   {timing.ScrollMultiplier:0.0}×",
-            $"Three-song arcade set   •   {(arcadeOn ? "ON" : "OFF")}",
+            $"Play mode   •   {RunModeLabel}",
             $"P1 initials   •   {initials[0]}",
             $"P2 initials   •   {initials[1]}",
             "Run attract demo now",
@@ -1073,7 +1080,8 @@ public partial class MainWindow : Window
             $"Music LED bars   •   {(timing.MusicLeds ? "ON" : "OFF")}",
             $"Hit particles   •   {(timing.HitParticles ? "ON" : "OFF")}",
             "Song high scores",
-            "Map pad menu buttons"
+            "Map pad menu buttons",
+            marathon is null ? "End marathon   •   no run active" : "End current marathon"
         };
         PadOptionList.SelectedIndex = row;
         PadOptionList.ScrollIntoView(PadOptionList.SelectedItem);
@@ -1097,12 +1105,16 @@ public partial class MainWindow : Window
         }
         if (row == 6) streakEffects = delta > 0;
         if (row == 7) SetAnnouncerVolume(announcer.VolumePercent + delta * 5);
-        if (row == OptionPlayers && duo != (delta > 0)) ToggleDuo();
+        if (row == OptionPlayers && duo != (delta > 0))
+        {
+            if (MarathonWheelLocked) PadHelp.Text = "End the marathon to change the number of players.";
+            else ToggleDuo();
+        }
         if (row == OptionInput) inputMode = (DuoInputMode)(((int)inputMode + delta + inputs.Length) % inputs.Length);
         if (row == OptionSwap) swapped = delta > 0;
         if (row == OptionOffset) { timing.OffsetMs = Math.Clamp(timing.OffsetMs + delta * 5, -200, 200); timing.Save(); }
         if (row == OptionSpeed) { timing.ScrollMultiplier = Math.Clamp(Math.Round(timing.ScrollMultiplier + delta * .1, 1), .5, 3); timing.Save(); }
-        if (row == OptionSet) { arcadeOn = delta > 0; arcade = null; UpdateArcadeMenu(); }
+        if (row == OptionSet) CycleRunMode(delta);
         if (row == OptionAttractEnabled) { attractSettings.Enabled = delta > 0; attractSettings.Save(); }
         if (row == OptionHitParticles) SetHitParticles(delta > 0);
         if (row == OptionMusicLeds) SetMusicLeds(delta > 0);
@@ -1143,16 +1155,28 @@ public partial class MainWindow : Window
                     announcer.Play(callouts.Preview());
                 }
                 break;
-            case OptionPlayers: ToggleDuo(); UpdateOptions(OptionPlayers); break;
+            case OptionPlayers:
+                if (MarathonWheelLocked) PadHelp.Text = "End the marathon to change the number of players.";
+                else ToggleDuo();
+                UpdateOptions(OptionPlayers);
+                break;
             case OptionInput: inputMode = (DuoInputMode)(((int)inputMode + 1) % inputs.Length); UpdateOptions(OptionInput); break;
             case OptionSwap: swapped = !swapped; UpdateOptions(OptionSwap); break;
             case OptionPair: BeginPairing(); break;
             case OptionCalibrate: BeginTimingCalibration(); break;
-            case OptionSet: arcadeOn = !arcadeOn; arcade = null; UpdateArcadeMenu(); UpdateOptions(OptionSet); break;
+            case OptionSet: CycleRunMode(1); UpdateOptions(OptionSet); break;
+            case OptionEndMarathon:
+                if (marathon is null) { PadHelp.Text = "No marathon is running."; break; }
+                EndMarathon(resetDifficulty: true);
+                CloseOptions();
+                UpdateArcadeMenu();
+                ResetSongSelection(armed: true);
+                MenuHint.Text = "MARATHON ENDED   /   CHOOSE ANY SONG";
+                break;
             case OptionP1Initials: BeginInitials(0); break;
             case OptionP2Initials: BeginInitials(1); break;
             case OptionShowAttract:
-                if (arcade is not null) PadHelp.Text = "Finish or exit the current arcade set before running a demo.";
+                if (arcade is not null || marathon is not null) PadHelp.Text = "Finish or end the current run before running a demo.";
                 else StartAttract();
                 break;
             case OptionAttractEnabled: attractSettings.Enabled = !attractSettings.Enabled; attractSettings.Save(); UpdateOptions(OptionAttractEnabled); break;
@@ -1307,7 +1331,7 @@ public partial class MainWindow : Window
             }
         }
         CloseOptions();
-        Footer.Text = MenuControls;
+        Footer.Text = CurrentMenuControls;
     }
 
     private void Navigate(int lane)
@@ -1377,8 +1401,11 @@ public partial class MainWindow : Window
         ResultPlayer2Column.Width = other is null ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         if (other is not null) SetGradeCard(other, other.Failed, first: false, chart2 ?? "CHART");
         ResultsJudges.Text = recordLine.TrimStart();
-        ResultsContinue.Content = unlockedExtra ? "EXTRA STAGE  ›"
-            : arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
+        ResultsJudges.Foreground = marathonChampion ? Brushes.Gold : new SolidColorBrush(Color.FromRgb(203, 213, 249));
+        marathonAdvanceAt = -1;
+        marathonAdvanceShown = -1;
+        ResultsContinue.Content = marathonChampion ? "MAX ROUND  ›" : marathon is not null && !marathonFailed ? "RANDOM NEXT  ›"
+            : unlockedExtra ? "EXTRA STAGE  ›" : arcade is { Completed: false } ? "NEXT STAGE  ›" : "TRACK SELECT  ›";
         Results.Visibility = Visibility.Visible;
         Footer.Text = ResultsControls;
         bool fullCombo = (!failed && result.CompletedFullCombo) || other is { CompletedFullCombo: true };
@@ -1419,7 +1446,11 @@ public partial class MainWindow : Window
 
     private void ToMenu(bool keepSet = false)
     {
-        if (!keepSet) arcade = null;
+        if (!keepSet)
+        {
+            arcade = null;
+            EndMarathon(resetDifficulty: true);
+        }
         StopStage();
         ScoreOverlay.Visibility = Visibility.Collapsed;
         qualifyingScores.Clear();
@@ -1431,7 +1462,7 @@ public partial class MainWindow : Window
         ScreenTitle.Text = "SELECT MUSIC";
         ScreenSub.Text = "SINGLE PLAY   /   4 PANEL";
         ModeBadge.Text = "FREE PLAY";
-        Footer.Text = MenuControls;
+        Footer.Text = CurrentMenuControls;
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
         ResetSongSelection();
         UpdateArcadeMenu();
@@ -1440,6 +1471,7 @@ public partial class MainWindow : Window
 
     private void ShowProblem(string message)
     {
+        if (SkipMarathonProblem()) return;
         ToMenu();
         MenuHint.Text = message;
     }

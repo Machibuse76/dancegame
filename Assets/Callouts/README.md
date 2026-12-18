@@ -15,6 +15,7 @@ Drop MP3 clips directly in this folder and run the game. If using the packaged b
 | Low life / recovery | `danger.mp3`, `comeback.mp3` |
 | Four Full Combo tiers | `full-combo.mp3`, `great-full-combo.mp3`, `perfect-full-combo.mp3`, `marvelous-full-combo.mp3` |
 | Personal best beaten on a clear | `new-record.mp3` |
+| Full marathon lap cleared | `grand-champion.mp3` |
 
 The new run cues have original cabinet jingles even without a voice pack. Results use a single voice when several awards land together.
 

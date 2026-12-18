@@ -570,7 +570,7 @@
                 </StackPanel>
               </Border>
             </Grid>
-            <Grid Height="62">
+            <Grid MinHeight="62">
               <StackPanel x:Name="ResultsBadges" VerticalAlignment="Center">
                 <TextBlock x:Name="ResultsJudges" FontSize="15" Foreground="#CBD5F9" TextAlignment="Center" TextWrapping="Wrap"/>
               </StackPanel>

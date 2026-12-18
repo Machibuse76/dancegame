@@ -33,6 +33,48 @@ internal static class Program
             Console.WriteLine("PASS launch attract, wake to wheel, and countdown without starting a song.");
             return;
         }
+        if (args is ["--marathon"])
+        {
+            // Run the real song selection/continue handlers without waiting on a media
+            // decoder or physical pad. Synthetic clear results don't write leaderboards.
+            var cabinet = new MainWindow();
+            const System.Reflection.BindingFlags MarathonPrivate = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var windowType = typeof(MainWindow);
+            object? Call(string name, params object?[] values) => windowType.GetMethod(name, MarathonPrivate)!.Invoke(cabinet, values);
+            void Set(string name, object value) => windowType.GetField(name, MarathonPrivate)!.SetValue(cabinet, value);
+            int Counter(string name) => (int)windowType.GetField(name, MarathonPrivate)!.GetValue(cabinet)!;
+            var songs = Enumerable.Range(1, 3).Select(i => new PacDancegameDemo.Models.SongItem
+            {
+                Name = $"Fixture {i}", FilePath = $"fixture-{i}.wav", IsDemo = true
+            }).ToArray();
+            Set("librarySongs", songs);
+            Set("allSongShelf", songs);
+            Set("songIndex", 0);
+            Call("SelectTrack");
+            Call("BeginMarathon");
+            var clear = Activator.CreateInstance(windowType.Assembly.GetType("PacDancegameDemo.ArcadePlayerResult")!,
+                ["Fixture", 900000, 12, true, false, "A"]);
+            var seen = new HashSet<int>();
+            for (int stage = 0; stage < 3; stage++)
+            {
+                if (!seen.Add(Counter("songIndex")) || Counter("player1Index") != stage)
+                    throw new Exception("The wheel must pick a fresh song and ramp the next chart.");
+                string summary = (string)Call("RecordMarathon", clear, null)!;
+                if (stage == 2 && (!summary.Contains("GRAND CHAMPION") ||
+                    !summary.Contains(2700000.ToString("N0"))))
+                    throw new Exception("The full lap must show a summed Grand Champion score.");
+                int last = Counter("songIndex");
+                Call("AdvanceFromResults");
+                if (Counter("songIndex") == last)
+                    throw new Exception("Do not immediately repeat the last song on a multi-song shelf.");
+            }
+            if (Counter("player1Index") != 2 || Counter("player2Index") != 2)
+                throw new Exception("The new lap must select the hardest chart.");
+            cabinet.Close();
+            app.Shutdown();
+            Console.WriteLine("PASS Marathon continuation picks new songs, ramps charts, and starts a hardest-chart lap.");
+            return;
+        }
         var jacketPath = typeof(MainWindow).GetMethod("JacketVideo", System.Reflection.BindingFlags.Static |
             System.Reflection.BindingFlags.NonPublic)!;
         object? VideoFor(string? art, string? video) => jacketPath.Invoke(null, new object[]

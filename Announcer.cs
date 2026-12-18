@@ -17,7 +17,8 @@ internal sealed record RunCallout(string Key, CabinetCue Sound, int ResultRank)
         new("great-full-combo", CabinetCue.GreatFullCombo, 2),
         new("perfect-full-combo", CabinetCue.PerfectFullCombo, 3),
         new("new-record", CabinetCue.NewRecord, 4),
-        new("marvelous-full-combo", CabinetCue.MarvelousFullCombo, 5)
+        new("marvelous-full-combo", CabinetCue.MarvelousFullCombo, 5),
+        new("grand-champion", CabinetCue.Extra, 6)
     ];
     public static RunCallout? Find(string key) => Array.Find(Definitions, cue => cue.Key == key);
     public static RunCallout Prefer(RunCallout? current, RunCallout next) =>

@@ -6,4 +6,5 @@
 <ItemGroup><Compile Include="../GrooveReaction.cs" Link="GrooveReaction.cs"/></ItemGroup>
   <ItemGroup><Compile Include="../FullComboAward.cs" Link="FullComboAward.cs"/></ItemGroup>
   <ItemGroup><Compile Include="../CabinetGlyphs.cs" Link="CabinetGlyphs.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../MarathonSession.cs" Link="MarathonSession.cs"/></ItemGroup>
 </Project>

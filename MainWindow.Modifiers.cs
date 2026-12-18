@@ -121,7 +121,7 @@ public partial class MainWindow
         ModifierOverlay.Visibility = Visibility.Collapsed;
         SavePlayerOptions();
         ResetModifierInput();
-        Footer.Text = MenuControls;
+        Footer.Text = CurrentMenuControls;
         if (play) BeginRound();
         else PreviewSong();
     }

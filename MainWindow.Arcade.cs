@@ -24,7 +24,7 @@ public partial class MainWindow
     private readonly string[] inputs = ["AUTO", "XINPUT", "USB GAME CONTROLLERS", "MAPPED USB KEYBOARDS"];
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
     private ArcadeSession? arcade;
-    private bool duo, duoRound, arcadeOn, swapped, calibratingTiming, pairing, arcadeClosing;
+    private bool duo, duoRound, swapped, calibratingTiming, pairing, arcadeClosing;
     private int player2Index, secondPhysical, lastActivityMask, initialsPlayer = -1, initialsIndex;
     private int pairingStep;
     private bool secondStageLock, p1Marked, p2Marked, rawWasNeutral;
@@ -86,7 +86,7 @@ public partial class MainWindow
 
     private void ToggleDuo()
     {
-        if (inStage) return;
+        if (inStage || MarathonWheelLocked) return;
         duo = !duo;
         arcade = null;
         secondKeys.Clear();
@@ -103,15 +103,23 @@ public partial class MainWindow
         if (!Menu.IsVisible) return;
         RefreshChartCards();
         RefreshChartRadar();
-        if (duo)
+        FirstStepButton.IsEnabled = !MarathonWheelLocked && allSongShelf.Any(song => song.IsDemo);
+        StartButton.Content = MarathonWheelLocked ? "NEXT SONG  ▶" : "START  ▶";
+        if (!ModifiersOpen && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !Attract.IsVisible)
+            Footer.Text = CurrentMenuControls;
+        if (MarathonWheelLocked)
+            Player2ChartText.Text = duo ? "VERSUS  /  BOTH CHARTS SET FOR THIS STAGE" : "SOLO  /  CHART SET FOR THIS STAGE";
+        else if (duo)
         {
             string controllers = $"{(currentPair.Player1 is null ? "—" : "P1")} / {(currentPair.Player2 is null ? "—" : "P2")}";
             Player2ChartText.Text = $"← → CHANGE YOUR CHART    /    PADS  {controllers}";
         }
         else Player2ChartText.Text = arcade is not null ? "P2 CAN JOIN BETWEEN SETS" :
             currentPair is { Player1: not null, Player2: not null } ? "P2  /  STEP ON SECOND PAD TO JOIN" : "P2  /  CONNECT SECOND PAD OR PRESS J, K, I, L";
-        ScreenSub.Text = arcadeOn
-            ? $"{(duo ? "2 PLAYERS" : "SOLO")}   /   ARCADE SET   /   {(arcade is null ? "STAGE 01" : CabinetShow.StageTitle(arcade))}"
+        ScreenSub.Text = marathon is { } run ? WheelMarathonStatus(run)
+            : firstStepShelf ? "FIRST STEP   /   BEGINNER SONGS"
+            : arcadeOn ? $"{(duo ? "2 PLAYERS" : "SOLO")}   /   ARCADE SET   /   {(arcade is null ? "STAGE 01" : CabinetShow.StageTitle(arcade))}"
+            : playMode == CabinetRunMode.Marathon ? $"{(duo ? "2 PLAYER VERSUS" : "SOLO")}   /   MARATHON"
             : duo ? "2 PLAYER VERSUS   /   SAME SONG" : "SINGLE PLAY   /   4 PANEL";
         ModeBadge.Text = duo ? "LOCAL 2P" : "FREE PLAY";
         RefreshRecord();
@@ -139,6 +147,7 @@ public partial class MainWindow
     private void StartArcadeStage()
     {
         WakeAttract();
+        BeginMarathon();
         if (arcadeOn && (arcade is null || arcade.Completed || arcade.Players != (duo ? 2 : 1))) arcade = new(duo ? 2 : 1);
         if (!arcadeOn) arcade = null;
         duoRound = duo;
@@ -494,12 +503,12 @@ public partial class MainWindow
             else local += set.IsExtraStage ? "\nBONUS ROUND READY   /   CHOOSE A SONG"
                 : $"\nNEXT: {CabinetShow.StageTitle(set)}   /   BONUS: {ArcadeSession.ExtraStageRule}";
         }
-        return local;
+        return local + RecordMarathon(first, second);
     }
 
     private void AdvanceFromResults()
     {
-        if (RequireGradePrompts()) return;
+        if (RequireGradePrompts() || AdvanceMarathon()) return;
         if (arcade?.Completed == true) arcade = null;
         ToMenu(keepSet: true);
     }
@@ -547,7 +556,7 @@ public partial class MainWindow
 
     private void StartAttract()
     {
-        if (!Menu.IsVisible || ModifiersOpen || inStage || calibratingTiming || pairing || arcade is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
+        if (!Menu.IsVisible || ModifiersOpen || inStage || calibratingTiming || pairing || arcade is not null || marathon is not null || Attract.IsVisible || ScoreOverlay.IsVisible) return;
         CloseOptions();
         announcer.Stop();
         cabinetSounds.Stop();
@@ -590,7 +599,7 @@ public partial class MainWindow
             return;
         }
         if (!attractSettings.Enabled || !IsActive || !Menu.IsVisible || ModifiersOpen || PadOptions.IsVisible || ScoreOverlay.IsVisible ||
-            calibratingTiming || arcade is not null || awaitAttractNeutral) return;
+            calibratingTiming || arcade is not null || marathon is not null || awaitAttractNeutral) return;
         if (!songSelectClock.Armed && interfaceClock.Elapsed.TotalSeconds - lastActivity >= 35) StartAttract();
     }
 

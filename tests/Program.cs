@@ -1114,4 +1114,21 @@ Test("extra pad buttons are isolated from arrow lanes and each player gets separ
     Check(PadShortcutMap.Edges(p1.Buttons, ref first) == PadShortcut.Scores);
 });
 
+Test("hold arrows stay attached to the true tail as viewport clips and reverse mirroring never changes timing", () =>
+{
+    var pattern = HoldArrowPattern.Create(95, 550, 92);
+    var clipped = HoldTrailSlice.Clip(95, 550, 400)!.Value;
+    var bigger = HoldTrailSlice.Clip(95, 550, 500)!.Value;
+    Check(pattern.Size > 60 && pattern.Stride < pattern.Size);
+    double first = pattern.FirstVisible(clipped);
+    Check(first > 0 && first > pattern.FirstVisible(bigger));
+    Check(pattern.Center(first) - pattern.Size / 2 <= clipped.Bottom);
+    Check(pattern.Center(first - 1) - pattern.Size / 2 >= clipped.Bottom);
+    Near(HoldArrowPattern.Present(pattern.Center(first), 400, true) + pattern.Center(first), 400);
+    var shortHold = HoldArrowPattern.Create(31, 36, 92);
+    Near(shortHold.Size, 5);
+    Near(shortHold.Center(0), 33.5);
+    Check(shortHold.FirstVisible(HoldTrailSlice.Clip(31, 36, 400)!.Value) == 0);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

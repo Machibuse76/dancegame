@@ -87,7 +87,7 @@ internal sealed class Streak
     }
 }
 
-// Geometry and clock for the cosmetic hold ribbon. No scoring or lane inputs.
+// Geometry and clock for cosmetic hold trails. No scoring or lane inputs.
 internal readonly record struct HoldTrailSlice(double Top, double Bottom, bool ShowCap)
 {
     public double Length => Bottom - Top;
@@ -104,6 +104,23 @@ internal readonly record struct HoldTrailSlice(double Top, double Bottom, bool S
         double t = motion && double.IsFinite(time) ? time * (held ? .87 : .52) : 0;
         return t - Math.Floor(t);
     }
+}
+
+// Each mark is anchored to the chart tail, not to the clipping edge or
+// animation phase. Mirroring changes position only, not arrow direction.
+internal readonly record struct HoldArrowPattern(double Size, double Stride, double TailCenter)
+{
+    public static HoldArrowPattern Create(double top, double bottom, double width)
+    {
+        double size = Math.Min(bottom - top, width * .77);
+        return new(size, size * .84, bottom - size / 2);
+    }
+
+    public double FirstVisible(HoldTrailSlice slice) =>
+        Math.Max(0, Math.Ceiling((TailCenter - slice.Bottom - Size / 2) / Stride));
+
+    public double Center(double index) => TailCenter - index * Stride;
+    public static double Present(double center, double height, bool reverse) => reverse ? height - center : center;
 }
 
 internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }

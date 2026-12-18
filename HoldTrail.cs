@@ -5,19 +5,21 @@ using Path = System.Windows.Shapes.Path;
 
 namespace PacDancegameDemo;
 
-// A fixed-size visual layer: draw the ribbon in field coordinates instead of
+// A fixed-size visual layer: draw the arrow trail in field coordinates instead of
 // stretching a bitmap or relaying out WPF elements as the tail scrolls.
 internal sealed class HoldTrail : FrameworkElement
 {
-    private sealed record Palette(Brush IdleHalo, Brush ActiveHalo, Brush IdleCore, Brush ActiveCore, Brush Tip, Effect HeadGlow);
+    private sealed record Palette(Pen IdleHalo, Pen ActiveHalo, Pen IdleEdge, Pen ActiveEdge, Pen TailEdge, Brush IdleCore, Brush ActiveCore, Effect HeadGlow);
     private static readonly Palette[] ColorsByLane = Enumerable.Range(0, 4).Select(CreatePalette).ToArray();
     private static readonly Geometry Star = MakeStar();
+    private static readonly Geometry Arrow = NormalizeArrow();
+    private static readonly (double Cos, double Sin)[] Direction = [(0, -1), (-1, 0), (1, 0), (0, 1)];
     private readonly DrawingVisual visual = new();
     private readonly Palette palette;
     private readonly int lane;
     private bool lit;
     private bool painted;
-    private MatrixTransform? flip;
+
 
     public HoldTrail(int lane)
     {
@@ -48,42 +50,49 @@ internal sealed class HoldTrail : FrameworkElement
         }
 
         painted = true;
-        double x = Width / 2, width = Width * .54;
-        using var draw = visual.RenderOpen();
-        if (reverse)
-        {
-            if (flip is null || flip.Matrix.OffsetY != Height)
-            {
-                flip = new MatrixTransform(1, 0, 0, -1, 0, Height);
-                flip.Freeze();
-            }
-            draw.PushTransform(flip);
-        }
-        draw.DrawRoundedRectangle(holding ? palette.ActiveHalo : palette.IdleHalo, null,
-            new Rect(x - width * .76, slice.Top, width * 1.52, slice.Length), width * .35, width * .35);
-        draw.DrawRoundedRectangle(holding ? palette.ActiveCore : palette.IdleCore, null,
-            new Rect(x - width / 2, slice.Top, width, slice.Length), width * .19, width * .19);
-
+        double x = Width / 2;
+        var pattern = HoldArrowPattern.Create(top, bottom, Width);
+        double first = pattern.FirstVisible(slice);
         bool motion = SystemParameters.ClientAreaAnimation;
         double shimmer = HoldTrailSlice.SparklePhase(time, holding, motion);
-        double spacing = Math.Clamp(Width * .46, 25, 47);
-        // The sparks keep a consistent size and drift along the tail. They do
-        // not scale with the hold's length or change the note renderer's bounds.
-        double baseY = slice.Top + 5, offset = shimmer * spacing;
-        for (double y = baseY + offset - spacing; y < slice.Bottom - 5; y += spacing)
+        var (cos, sin) = Direction[lane];
+        using var draw = visual.RenderOpen();
+        draw.PushClip(new RectangleGeometry(new Rect(0,
+            reverse ? Height - slice.Bottom : slice.Top, Width, slice.Length)));
+        for (double index = first; ; index++)
         {
-            if (y <= baseY) continue;
-            double side = Math.Sin(y / spacing * 2.13 + lane * 1.2);
-            double fade = Math.Clamp(Math.Min(y - slice.Top, slice.Bottom - y) / 13, 0, 1);
-            double size = Math.Clamp(Width * (holding ? .062 : .041), 2, 6);
-            DrawSpark(draw, x + side * width * .39, y, size, (holding ? .93 : .72) * fade);
+            double center = pattern.Center(index);
+            if (center + pattern.Size / 2 <= slice.Top) break;
+            double y = HoldArrowPattern.Present(center, Height, reverse);
+            bool tip = index == 0 && slice.ShowCap;
+            double sheen = motion ? .5 + .5 * Math.Cos(Math.Tau * (shimmer + index * .29)) : .57;
+            double opacity = tip ? 1 : (holding ? .70 : .45) + .24 * sheen;
+            double size = pattern.Size * (tip ? 1 : .93);
+            draw.PushOpacity(opacity);
+            draw.PushTransform(new MatrixTransform(cos * size, sin * size, -sin * size, cos * size, x, y));
+            draw.DrawGeometry(null, holding ? palette.ActiveHalo : palette.IdleHalo, Arrow);
+            draw.DrawGeometry(holding ? palette.ActiveCore : palette.IdleCore,
+                tip ? palette.TailEdge : holding ? palette.ActiveEdge : palette.IdleEdge, Arrow);
+            draw.Pop();
+            draw.Pop();
+            if (pattern.Size >= 10)
+            {
+                double side = index % 2 == 0 ? -.23 : .23;
+                DrawSpark(draw, x + side * pattern.Size, y - pattern.Size * .15,
+                    Math.Clamp(pattern.Size * (holding ? .052 : .036), 1, 5), (holding ? .65 : .40) + .30 * sheen);
+            }
         }
-        if (slice.ShowCap)
-        {
-            double radius = Math.Max(2, width * .32);
-            draw.DrawEllipse(palette.Tip, null, new Point(x, Math.Max(slice.Top, slice.Bottom - radius)), radius, radius * .48);
-        }
-        if (reverse) draw.Pop();
+        draw.Pop();
+    }
+
+    private static Geometry NormalizeArrow()
+    {
+        var geometry = ComicArt.Arrow.Clone();
+        var bounds = geometry.Bounds;
+        geometry.Transform = new MatrixTransform(1 / bounds.Width, 0, 0, 1 / bounds.Height,
+            -bounds.Left / bounds.Width - .5, -bounds.Top / bounds.Height - .5);
+        geometry.Freeze();
+        return geometry;
     }
 
     private static void DrawSpark(DrawingContext draw, double x, double y, double radius, double opacity)
@@ -106,21 +115,23 @@ internal sealed class HoldTrail : FrameworkElement
     {
         Color hue = ((SolidColorBrush)ComicArt.Lane(lane)).Color;
         Color At(byte a) => Color.FromArgb(a, hue.R, hue.G, hue.B);
-        Brush Beam(params (Color Color, double Offset)[] stops)
+        Pen Line(Brush brush, double width)
         {
-            var brush = new LinearGradientBrush { StartPoint = new(0, .5), EndPoint = new(1, .5) };
-            foreach (var (color, offset) in stops) brush.GradientStops.Add(new(color, offset));
+            var pen = new Pen(brush, width) { LineJoin = PenLineJoin.Round };
+            pen.Freeze();
+            return pen;
+        }
+        Brush Paint(Color color)
+        {
+            var brush = new SolidColorBrush(color);
             brush.Freeze();
             return brush;
         }
         var glow = new DropShadowEffect { Color = hue, BlurRadius = 14, ShadowDepth = 0, Opacity = .9 };
         glow.Freeze();
         return new(
-            Beam((At(0), 0), (At(128), .5), (At(0), 1)),
-            Beam((At(0), 0), (At(225), .5), (At(0), 1)),
-            Beam((At(95), 0), (At(234), .28), (Color.FromArgb(205, 255, 248, 231), .5), (At(234), .72), (At(95), 1)),
-            Beam((At(170), 0), (hue, .22), (System.Windows.Media.Colors.White, .5), (hue, .78), (At(170), 1)),
-            Beam((At(255), 0), (System.Windows.Media.Colors.White, .5), (At(255), 1)),
-            glow);
+            Line(Paint(At(75)), .12), Line(Paint(At(154)), .14),
+            Line(Paint(At(235)), .046), Line(ComicArt.Paper, .045), Line(ComicArt.Paper, .062),
+            Paint(At(44)), Paint(At(126)), glow);
     }
 }

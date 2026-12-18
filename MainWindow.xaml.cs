@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     private readonly Floor.MenuPress floorMenu = new();
     private Dictionary<string, int[]> bindings = new();
     private int controllerMask;
-    private bool previousStart, previousBack, stageInputLock, exitCandidate, confirmingExit;
+    private bool stageInputLock, exitCandidate, confirmingExit;
     private double exitSince, calibrationDeadline;
     private int videoLevel = 1;
     private bool videoFailed;
@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         InitializeCabinetShow();
         Footer.Text = MenuControls;
         LoadBindings();
+        LoadShortcutBindings();
         LoadAnnouncerVolume();
         ApplyVideoLevel();
         PadOptionList.MouseDoubleClick += (_, _) => ChooseOption();
@@ -636,6 +637,13 @@ public partial class MainWindow : Window
             return;
         }
         lastActivity = interfaceClock.Elapsed.TotalSeconds;
+        if (mappingShortcuts)
+        {
+            if (!e.IsRepeat && e.Key == Key.Escape) EndShortcutMapping(false);
+            else if (!e.IsRepeat && e.Key == Key.Enter) SkipShortcut();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.M && !e.IsRepeat && (ModifiersOpen || TrackSelectOpen))
         {
             if (ModifiersOpen) CloseModifiers(play: false);
@@ -767,15 +775,24 @@ public partial class MainWindow : Window
             ReadPairing(rawKeyboardPads?.Read() ?? []);
             return;
         }
-        (int Mask, bool Start, bool Back) selected;
+        int mask;
+        PadShortcut buttons, secondButtons = PadShortcut.None;
         DeviceFrame? waitingSecond = null;
-        if (duo) selected = ReadDuoPads(xbox, devices);
+        if (duo)
+        {
+            var first = ReadDuoPads(xbox, devices, out secondButtons);
+            mask = first?.Directions ?? 0;
+            buttons = first?.Buttons ?? PadShortcut.None;
+        }
         else
         {
             var x = xbox.FirstOrDefault(x => x.Directions != 0 || x.Start || x.Back);
             int mapped = devices.Where(GenericMapped).Select(GenericMask).FirstOrDefault(m => m != 0);
             int automatic = devices.Where(d => !GenericMapped(d)).Select(GenericMask).FirstOrDefault(m => m != 0);
-            selected = (mapped != 0 ? mapped : x.Directions != 0 ? x.Directions : automatic, x.Start, x.Back);
+            var extra = inputMode == DuoInputMode.XInput ? null : devices.FirstOrDefault(d => GenericButtons(d) != PadShortcut.None);
+            mask = mapped != 0 ? mapped : x.Directions != 0 ? x.Directions : automatic;
+            buttons = extra is not null ? GenericButtons(extra) :
+                (x.Start ? PadShortcut.Start : PadShortcut.None) | (x.Back ? PadShortcut.Back : PadShortcut.None);
             if (Menu.IsVisible)
             {
                 var frames = PadFrames(xbox, devices, []);
@@ -783,34 +800,37 @@ public partial class MainWindow : Window
                 if (discovered != currentPair) { currentPair = discovered; UpdateArcadeMenu(); }
                 if (currentPair.Read(1, frames) is { } first && currentPair.Read(2, frames) is { } second)
                 {
-                    selected = (first.Directions, first.Start, first.Back);
+                    mask = first.Directions;
+                    buttons = first.Buttons;
                     waitingSecond = second;
+                    secondButtons = second.Buttons;
                 }
             }
         }
-        int mask = IsActive ? selected.Mask : 0;
-        bool startEdge = selected.Start && !previousStart, backEdge = selected.Back && !previousBack;
-        previousStart = selected.Start;
-        previousBack = selected.Back;
+        if (!IsActive) mask = 0;
+        var firstEdge = PadShortcutMap.Edges(buttons, ref previousPadButtons);
+        var secondEdge = PadShortcutMap.Edges(secondButtons, ref previousSecondPadButtons);
+        if (mappingShortcuts)
+        {
+            if (IsActive) CaptureShortcutButtons(devices);
+            return;
+        }
         bool unboundButton = (Attract.IsVisible || awaitAttractNeutral) &&
             devices.Any(d => d.Down.Any(code => code <= 32));
-        bool joinPressed = waitingSecond is { } waiting && (waiting.Directions != 0 || waiting.Start);
-        bool secondActive = joinPressed || waitingSecond?.Back == true;
+        bool joinPressed = waitingSecond is { } waiting &&
+            (waiting.Directions != 0 || (waiting.Buttons & PadShortcut.Start) != 0);
         if (joinGate.Update(currentPair, CanJoin && waitingSecond is not null, joinPressed))
         {
             ToggleDuo();
             secondPhysical = waitingSecond!.Directions;
-            previousSecondStart = waitingSecond.Start;
-            previousSecondBack = waitingSecond.Back;
-            secondMenu.Reset(SecondMask);
             ApplyControllerMask(mask);
-            floorMenu.Reset(UiMask);
+            ResetPadMenus();
             lastActivity = interfaceClock.Elapsed.TotalSeconds;
             return;
         }
-        int state = mask | (SecondMask << 4) | (secondActive ? 2048 : 0) | (selected.Start ? 256 : 0) | (selected.Back ? 512 : 0) | (unboundButton ? 1024 : 0);
-        bool neutral = state == 0 && KeyboardMask() == 0 &&
-            (!duo || (!previousSecondStart && !previousSecondBack && SecondKeyboardMask() == 0));
+        int state = mask | (SecondMask << 4) | ((int)buttons << 8) | ((int)secondButtons << 12) |
+            (unboundButton ? 1 << 16 : 0) | (waitingSecond?.Directions > 0 ? 1 << 17 : 0);
+        bool neutral = state == 0 && KeyboardMask() == 0 && (!duo || SecondKeyboardMask() == 0);
         if (IsActive && Attract.IsVisible)
         {
             if (neutral) attractArmed = true;
@@ -849,10 +869,12 @@ public partial class MainWindow : Window
 
         if (calibrating)
         {
-            CapturePad(devices, backEdge || (calibrateMayCancel && startEdge));
+            PadShortcut cancelButtons = PadShortcut.Back | (calibrateMayCancel ? PadShortcut.Start : PadShortcut.None);
+            bool cancel = ((firstEdge | secondEdge) & cancelButtons) != 0;
+            CapturePad(devices, cancel);
             return;
         }
-        if (Menu.IsVisible && !ModifiersOpen && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !RawMapped && !calibratingTiming && mask == 0 && UiMask == 0 && !selected.Start && !selected.Back)
+        if (Menu.IsVisible && !ModifiersOpen && !PadOptions.IsVisible && !ScoreOverlay.IsVisible && !RawMapped && !calibratingTiming && mask == 0 && UiMask == 0 && buttons == PadShortcut.None && secondButtons == PadShortcut.None)
         {
             var unknown = devices.FirstOrDefault(d => !GenericMapped(d) && d.Down.Any(code => code <= 32));
             if (unknown is not null)
@@ -863,14 +885,12 @@ public partial class MainWindow : Window
         }
 
         ApplyControllerMask(mask);
-        if (calibratingTiming) { if (backEdge) calibration.Cancel(); return; }
-        if (inStage && !confirmingExit)
+        if (calibratingTiming) { if (((firstEdge | secondEdge) & PadShortcut.Back) != 0) calibration.Cancel(); return; }
+        if (RoutePadButtons(firstEdge, 1) || (duo && RoutePadButtons(secondEdge, 2)))
         {
-            if (backEdge) OpenExitConfirm();
+            ResetPadMenus();
             return;
         }
-        if (startEdge) { ActivateSelection(); return; }
-        if (backEdge) { BackSelection(); return; }
         RouteMenuPanels();
     }
 
@@ -878,7 +898,7 @@ public partial class MainWindow : Window
     {
         // Keyboard edges arrive as events as well as on the render loop. Feeding both
         // to the same state machine catches quick taps without double-navigation.
-        if (!IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibratingTiming || calibrating || (inStage && !confirmingExit)) return;
+        if (!IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibratingTiming || calibrating || mappingShortcuts || (inStage && !confirmingExit)) return;
         FloorAction action = floorMenu.Update(UiMask, interfaceClock.Elapsed.TotalSeconds, TrackSelectOpen);
         if (action == FloorAction.Modifiers) OpenModifiers();
         else if (action == FloorAction.Scores) OpenSongScores();
@@ -979,7 +999,7 @@ public partial class MainWindow : Window
         LoadCallouts();
         PadOptions.Visibility = Visibility.Visible;
         PadOptionsTitle.Text = "CABINET OPTIONS";
-        PadHelp.Text = "↑ ↓ select   ·   ← → adjust   ·   hold → choose   ·   hold ← back";
+        PadHelp.Text = "↑ ↓ select   ·   ← → adjust   ·   START / hold → choose   ·   BACK / hold ← back";
         PadOptionList.Visibility = Visibility.Visible;
         UpdateOptions(0);
         floorMenu.Reset(UiMask);
@@ -1025,7 +1045,8 @@ public partial class MainWindow : Window
             cabinetSounds.Volume == 0 ? "Cabinet sounds   •   MUTE" : $"Cabinet sounds   •   {cabinetSounds.Volume}%",
             $"Music LED bars   •   {(timing.MusicLeds ? "ON" : "OFF")}",
             $"Hit particles   •   {(timing.HitParticles ? "ON" : "OFF")}",
-            "Song high scores"
+            "Song high scores",
+            "Map pad menu buttons"
         };
         PadOptionList.SelectedIndex = row;
         PadOptionList.ScrollIntoView(PadOptionList.SelectedItem);
@@ -1118,6 +1139,7 @@ public partial class MainWindow : Window
             case OptionMusicLeds: SetMusicLeds(!timing.MusicLeds); UpdateOptions(OptionMusicLeds); break;
             case OptionHitParticles: SetHitParticles(!timing.HitParticles); UpdateOptions(OptionHitParticles); break;
             case OptionLeaderboard: OpenSongScores(); break;
+            case OptionPadShortcuts: BeginShortcutMapping(); break;
         }
     }
 

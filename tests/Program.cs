@@ -1091,4 +1091,27 @@ Test("personal bests persist separately for exact charts and player initials, on
     }
     finally { File.Delete(path); }
 });
+Test("extra pad buttons are isolated from arrow lanes and each player gets separate press edges", () =>
+{
+    int[] map = [1, 8, 0, 10];
+    Check(PadShortcutMap.Valid(map));
+    Check(!PadShortcutMap.Valid([1, 8, 1, 10]) && !PadShortcutMap.Valid([1, 8, 101, 10]));
+    Check(PadShortcutMap.Valid([0, 0, 0, 0]));
+    Check(PadShortcutMap.Read(map, [1, 8, 10, Floor.PovBase], [1, 2, 3, 4]) ==
+          (PadShortcut.Back | PadShortcut.Scores));
+    var p1 = new DeviceFrame("g:0", DeviceKind.UsbGamepad, Floor.Left, Extra: PadShortcut.Scores);
+    var p2 = new DeviceFrame("g:1", DeviceKind.UsbGamepad, Floor.Right, Extra: PadShortcut.Mods);
+    var swapped = DuoRouting.Pick([p1, p2], DuoInputMode.UsbGamepads, null, null, true);
+    Check(swapped.Read(1, [p1, p2])!.Buttons == PadShortcut.Mods &&
+          swapped.Read(2, [p1, p2])!.Buttons == PadShortcut.Scores);
+    Check(new DeviceFrame("x:0", DeviceKind.XInput, 0, Start: true, Back: true).Buttons ==
+          (PadShortcut.Start | PadShortcut.Back));
+    PadShortcut first = PadShortcut.None, second = PadShortcut.None;
+    Check(PadShortcutMap.Edges(p1.Buttons, ref first) == PadShortcut.Scores);
+    Check(PadShortcutMap.Edges(p1.Buttons, ref first) == PadShortcut.None);
+    Check(PadShortcutMap.Edges(p2.Buttons, ref second) == PadShortcut.Mods);
+    Check(PadShortcutMap.Edges(PadShortcut.None, ref first) == PadShortcut.None);
+    Check(PadShortcutMap.Edges(p1.Buttons, ref first) == PadShortcut.Scores);
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

@@ -3,7 +3,12 @@ namespace PacDancegameDemo;
 internal enum DuoInputMode { Auto, XInput, UsbGamepads, KeyboardPads }
 internal enum DeviceKind { XInput, UsbGamepad, KeyboardPad }
 
-internal record DeviceFrame(string Id, DeviceKind Kind, int Directions, bool Start = false, bool Back = false);
+internal record DeviceFrame(string Id, DeviceKind Kind, int Directions, bool Start = false, bool Back = false,
+    PadShortcut Extra = PadShortcut.None)
+{
+    public PadShortcut Buttons => Extra | (Start ? PadShortcut.Start : PadShortcut.None) |
+        (Back ? PadShortcut.Back : PadShortcut.None);
+}
 internal record DevicePair(string? Player1, string? Player2)
 {
     public DeviceFrame? Read(int player, IEnumerable<DeviceFrame> frames) =>

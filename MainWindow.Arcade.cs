@@ -28,7 +28,6 @@ public partial class MainWindow
     private int player2Index, secondPhysical, lastActivityMask, initialsPlayer = -1, initialsIndex;
     private int pairingStep;
     private bool secondStageLock, p1Marked, p2Marked, rawWasNeutral;
-    private bool previousSecondStart, previousSecondBack;
     private double lastActivity, pairingDeadline, calibrationBackSince = -1, secondApproach;
     private string? rawFirst, rawSecond;
     private char[] entry = [' ', ' ', ' '];
@@ -308,7 +307,7 @@ public partial class MainWindow
 
     private void RouteSecondMenu()
     {
-        if (!duo || !IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibrating || calibratingTiming || (inStage && !confirmingExit)) return;
+        if (!duo || !IsActive || pairing || Attract.IsVisible || awaitAttractNeutral || calibrating || calibratingTiming || mappingShortcuts || (inStage && !confirmingExit)) return;
         FloorAction action = secondMenu.Update(SecondMask, interfaceClock.Elapsed.TotalSeconds, TrackSelectOpen);
         if (action == FloorAction.Modifiers) OpenModifiers();
         else if (action == FloorAction.Scores) OpenSongScores(player: 2);
@@ -352,11 +351,9 @@ public partial class MainWindow
         RouteMenuPanels();
     }
 
-    private (int Mask, bool Start, bool Back) ReadDuoPads(IReadOnlyList<XboxPadRead> xbox, List<PadRead> usb)
+    private DeviceFrame? ReadDuoPads(IReadOnlyList<XboxPadRead> xbox, List<PadRead> usb, out PadShortcut secondButtons)
     {
-        var raw = rawKeyboardPads?.Read() ?? [];
-        if (pairing) { ReadPairing(raw); return default; }
-        var frames = PadFrames(xbox, usb, raw);
+        var frames = PadFrames(xbox, usb, rawKeyboardPads?.Read() ?? []);
         if (!inStage)
         {
             var discovered = DuoRouting.Pick(frames, inputMode, rawFirst, rawSecond, swapped);
@@ -367,44 +364,26 @@ public partial class MainWindow
             }
         }
         var pair = inStage ? roundPair : currentPair;
-        var first = pair.Read(1, frames);
         var second = pair.Read(2, frames);
-        int mask1 = IsActive ? first?.Directions ?? 0 : 0;
-        int mask2 = IsActive ? second?.Directions ?? 0 : 0;
-        bool s2 = IsActive && second?.Start == true, b2 = IsActive && second?.Back == true;
-        bool woke = IsActive && attractArmed && Attract.IsVisible && (mask1 != 0 || mask2 != 0 || s2 || b2) && WakeAttract();
-        if (woke)
-        {
-            floorMenu.Reset(mask1);
-            secondMenu.Reset(mask2);
-        }
-        SetSecondPhysical(mask2);
-        if (!woke && !Attract.IsVisible && !awaitAttractNeutral && s2 && !previousSecondStart) ActivateSelection();
-        if (!woke && !Attract.IsVisible && !awaitAttractNeutral && b2 && !previousSecondBack)
-        {
-            if (inStage && !confirmingExit) OpenExitConfirm();
-            else BackSelection(player: 2);
-        }
-        previousSecondStart = s2;
-        previousSecondBack = b2;
-        return (mask1, IsActive && first?.Start == true, IsActive && first?.Back == true);
+        SetSecondPhysical(IsActive ? second?.Directions ?? 0 : 0);
+        secondButtons = second?.Buttons ?? PadShortcut.None;
+        return pair.Read(1, frames);
     }
 
     private List<DeviceFrame> PadFrames(IReadOnlyList<XboxPadRead> xbox, List<PadRead> usb, IReadOnlyList<KeyboardPadRead> raw)
     {
         var frames = new List<DeviceFrame>();
         frames.AddRange(xbox.OrderBy(x => x.Slot).Select(x => new DeviceFrame($"x:{x.Slot}", DeviceKind.XInput, x.Directions, x.Start, x.Back)));
-        frames.AddRange(usb.OrderBy(d => d.Slot).Select(d => new DeviceFrame($"g:{d.Slot}", DeviceKind.UsbGamepad, GenericMask(d))));
+        frames.AddRange(usb.OrderBy(d => d.Slot).Select(d => new DeviceFrame($"g:{d.Slot}", DeviceKind.UsbGamepad, GenericMask(d), Extra: GenericButtons(d))));
         frames.AddRange(raw.Select(d => new DeviceFrame(KeyboardId(d.Device), DeviceKind.KeyboardPad, d.Directions)));
         return frames;
     }
 
-    private int GenericMask(PadRead read)
-    {
-        if (bindings.TryGetValue(SlotKey(read), out var map) || bindings.TryGetValue(read.Key, out map))
-            return Floor.Map(map, read.Down);
-        return Floor.DefaultMask(read.Down);
-    }
+    private int[]? GenericPanelCodes(PadRead read) =>
+        bindings.GetValueOrDefault(SlotKey(read)) ?? bindings.GetValueOrDefault(read.Key);
+
+    private int GenericMask(PadRead read) => GenericPanelCodes(read) is { } map
+        ? Floor.Map(map, read.Down) : Floor.DefaultMask(read.Down);
     private static string SlotKey(PadRead read) => $"{read.Key} / USB SLOT {read.Slot}";
     private bool GenericMapped(PadRead read) => bindings.ContainsKey(SlotKey(read)) || bindings.ContainsKey(read.Key);
 

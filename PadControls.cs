@@ -96,3 +96,31 @@ internal static class Floor
         return pov != 0 ? pov : Map([AxisBase, AxisBase + 3, AxisBase + 2, AxisBase + 1], down);
     }
 }
+
+[Flags]
+internal enum PadShortcut { None = 0, Start = 1, Back = 2, Mods = 4, Scores = 8 }
+
+// 0 means skipped. Only independently reported buttons are accepted.
+internal static class PadShortcutMap
+{
+    public static bool Valid(int[]? codes) => codes is { Length: 4 } &&
+        codes.All(code => code is >= 0 and <= 32) &&
+        codes.Where(code => code != 0).Distinct().Count() == codes.Count(code => code != 0);
+
+    public static PadShortcut Read(int[]? codes, IReadOnlyList<int> down, IReadOnlyList<int>? panels)
+    {
+        if (codes is not { Length: 4 }) return PadShortcut.None;
+        PadShortcut result = PadShortcut.None;
+        for (int i = 0; i < codes.Length; i++)
+            if (codes[i] is > 0 and <= 32 && panels?.Contains(codes[i]) != true && down.Contains(codes[i]))
+                result |= (PadShortcut)(1 << i);
+        return result;
+    }
+
+    public static PadShortcut Edges(PadShortcut current, ref PadShortcut previous)
+    {
+        var edges = current & ~previous;
+        previous = current;
+        return edges;
+    }
+}

@@ -383,46 +383,49 @@
             <Canvas x:Name="TargetBeam" IsHitTestVisible="False"><Rectangle x:Name="TargetLine" Height="2" Fill="#BDD9EDFF" Opacity=".36"/></Canvas>
             <Canvas x:Name="Notes" ClipToBounds="True" UseLayoutRounding="False" IsHitTestVisible="False"/>
             <Canvas x:Name="Receptors" IsHitTestVisible="False"/>
-            <!-- Fixed slots keep score/judgement and milestone text from reflowing the playfield. -->
-            <Grid VerticalAlignment="Center" Height="170" IsHitTestVisible="False">
-              <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="55"/><RowDefinition Height="47"/></Grid.RowDefinitions>
-              <Viewbox StretchDirection="DownOnly" Margin="14,0">
-                <TextBlock x:Name="Countdown" Foreground="#FFF2C6" FontFamily="{StaticResource ComicFont}" FontSize="61" FontWeight="Black" FontStyle="Italic"
-                           Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
-              </Viewbox>
-              <Grid Grid.Row="1" Width="224" HorizontalAlignment="Center">
+            <!-- Place every readout in the same fixed screen band as versus. -->
+            <Viewbox StretchDirection="DownOnly" Margin="14,0" VerticalAlignment="Center" Height="68" IsHitTestVisible="False">
+              <TextBlock x:Name="Countdown" Foreground="#FFF2C6" FontFamily="{StaticResource ComicFont}" FontSize="61" FontWeight="Black" FontStyle="Italic"
+                         Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+            </Viewbox>
+            <Canvas x:Name="SoloReadouts" IsHitTestVisible="False">
+              <Grid x:Name="SoloJudgment" Width="218" Height="40">
                 <Path Data="{StaticResource ComicBurst}" Stretch="Fill" Fill="#73311349" Stroke="#D0FFDC81" StrokeThickness="1.6">
                   <Path.Style><Style TargetType="Path"><Style.Triggers>
                     <DataTrigger Binding="{Binding Text, ElementName=Feedback}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </Style.Triggers></Style></Path.Style>
                 </Path>
-                <Viewbox StretchDirection="DownOnly" Margin="22,6">
+                <Viewbox StretchDirection="DownOnly" Margin="13,2">
                   <TextBlock x:Name="Feedback" FontFamily="{StaticResource ComicFont}" FontSize="37" FontWeight="Black" FontStyle="Italic"
                              Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
                 </Viewbox>
               </Grid>
-              <StackPanel Grid.Row="2">
-                <TextBlock x:Name="Combo" FontSize="31" FontFamily="{StaticResource ComicFont}" FontStyle="Italic" FontWeight="Black" Foreground="#EDF5FF"
-                           Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
-                <TextBlock x:Name="TimingCue" FontSize="13" FontWeight="Bold" Foreground="#D8DCFA" TextAlignment="Center"/>
-              </StackPanel>
-            </Grid>
-            <Border x:Name="StreakBanner" Margin="22,0,22,19" Height="45" VerticalAlignment="Bottom"
-                    Background="#F7321851" BorderThickness="3" CornerRadius="13" Opacity="0" IsHitTestVisible="False">
-              <TextBlock x:Name="StreakFlash" VerticalAlignment="Center" TextAlignment="Center"
-                         FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic" FontSize="25" TextTrimming="CharacterEllipsis"/>
-            </Border>
+              <local:CabinetCombo x:Name="Combo" Width="220" Height="48"/>
+              <TextBlock x:Name="TimingCue" Width="140" FontSize="12" FontWeight="Bold" Foreground="#D8DCFA"
+                         Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+              <Border x:Name="StreakBanner" Width="238" Height="24" Background="#B1321851" BorderThickness="1"
+                      CornerRadius="6" Opacity="0">
+                <TextBlock x:Name="StreakFlash" VerticalAlignment="Center" TextAlignment="Center"
+                           FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic"
+                           FontSize="14" TextTrimming="CharacterEllipsis"/>
+              </Border>
+            </Canvas>
+          </Grid>
+        </Border>
+        <Border x:Name="SoloScoreRail" Height="43" Background="#E80D0B1F" BorderBrush="{StaticResource ArcadeRail}"
+                BorderThickness="1,2,1,1" Padding="12,0" IsHitTestVisible="False">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Text, ElementName=PlayingChart}" Foreground="#FFF1BB" VerticalAlignment="Center"
+                       FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic" FontSize="16"
+                       TextTrimming="CharacterEllipsis"/>
+            <Viewbox Grid.Column="1" Height="35" StretchDirection="DownOnly" HorizontalAlignment="Right">
+              <TextBlock x:Name="Score" FontFamily="Consolas" FontSize="38" FontWeight="Black" Foreground="#68F1FF"
+                         AutomationProperties.Name="Arcade score"/>
+            </Viewbox>
           </Grid>
         </Border>
         <StackPanel x:Name="RightHud" ClipToBounds="True">
-          <Border Style="{StaticResource DataBadge}" BorderBrush="#EE8ECF">
-            <StackPanel>
-              <TextBlock Text="ARCADE SCORE" Style="{StaticResource Caption}" Foreground="#FDA9DE" HorizontalAlignment="Right"/>
-              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="0,3,0,0">
-                <TextBlock x:Name="Score" FontFamily="Consolas" FontSize="32" FontWeight="Black"/>
-              </Viewbox>
-            </StackPanel>
-          </Border>
           <Border Style="{StaticResource DataBadge}" Margin="0,8,0,0">
             <StackPanel>
               <TextBlock Text="STREAK" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>

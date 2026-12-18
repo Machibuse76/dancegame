@@ -132,7 +132,11 @@ internal static class Program
                 Get<TextBlock>("StageIntroTitle").Text = "EXTRA STAGE";
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";
                 Get<TextBlock>("StageIntroTrack").Text = new string('W', 70);
-                Get<TextBlock>("Score").Text = (i * 50000).ToString("0000000");
+                Get<TextBlock>("Score").Text = (i * 50000).ToString("00000000");
+                Get<CabinetCombo>("Combo").Count = i % 3 == 0 ? 0 : i * 51;
+                var liveCombo = Get<CabinetCombo>("Combo");
+                if ((i % 3 != 0) != (liveCombo.Visibility == Visibility.Visible) || liveCombo.IsHitTestVisible)
+                    throw new Exception("The combo counter must show only active combos and never capture input.");
                 Get<TextBlock>("GrooveLabel").Text = new[] { "GROOVE", "DANGER", "YOU'RE BACK!" }[i % 3];
                 Get<ProgressBar>("Groove").Opacity = i % 3 == 1 ? .7 : 1;
                 Get<Border>("P1PaceBadge").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -153,6 +157,11 @@ internal static class Program
                     !xs.SequenceEqual(targets.Children.Cast<UIElement>().Select(Canvas.GetLeft)))
                     throw new Exception($"Stage moved at viewport width {width} on HUD step {i}.");
             }
+            var scoreRail = Get<Border>("SoloScoreRail");
+            var railBounds = scoreRail.TransformToAncestor(root).TransformBounds(new Rect(scoreRail.RenderSize));
+            if (railBounds.Top < origin.Y + field.ActualHeight || railBounds.Bottom > size.Height ||
+                Canvas.GetTop(Get<CabinetCombo>("Combo")) <= Canvas.GetTop(Get<Grid>("SoloJudgment")))
+                throw new Exception("The score must sit below the field and the combo below the judgment.");
             foreach (string badge in new[] { "P1ComboPlaque", "P2ComboPlaque" })
             {
                 var plaque = Get<Border>(badge);

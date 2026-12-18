@@ -328,8 +328,9 @@ public partial class MainWindow : Window
         Footer.Text = StageControls;
         PlayingTitle.Text = selectedSong.Name;
         PlayingChart.Text = SelectedChart!.Label;
-        Score.Text = "0000000";
-        Combo.Text = Feedback.Text = TimingCue.Text = "";
+        Score.Text = "00000000";
+        Combo.Count = 0;
+        Feedback.Text = TimingCue.Text = "";
         Countdown.Text = "LOADING";
         TrackProgress.Value = 0;
         Groove.Value = .65;
@@ -431,11 +432,11 @@ public partial class MainWindow : Window
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
         Feedback.Foreground = ComicArt.Judgment(judge);
-        Combo.Text = round.Combo >= 2 ? $"{round.Combo} COMBO" : "";
+        Combo.Count = round.Combo;
         if (callouts.Count > 0 && !settlingResults && !confirmingExit && !round.Failed && IsActive)
             announcer.Play(callouts.Step(judge, hold, streak.Count, round.Combo));
         UpdateStreak(round.Combo);
-        Score.Text = round.ArcadeScore.ToString("0000000");
+        Score.Text = round.ArcadeScore.ToString("00000000");
         Groove.Value = round.Life;
         GrooveValue.Text = $"{round.Life:P0}";
         feedbackUntil = Clock() + .65;
@@ -559,6 +560,9 @@ public partial class MainWindow : Window
         FieldContrast.Height = viewport.BoardHeight;
         Canvas.SetLeft(FieldContrast, viewport.BoardLeft);
         Canvas.SetTop(FieldContrast, StageViewport.MarginY);
+        SoloScoreRail.Width = viewport.BoardWidth;
+        Canvas.SetLeft(SoloScoreRail, viewport.BoardLeft);
+        Canvas.SetTop(SoloScoreRail, viewport.ScoreTop);
         PositionHud(LeftHud, viewport.LeftHud);
         PositionHud(RightHud, viewport.RightHud);
         Canvas.SetTop(RightHud, Math.Max(StageViewport.MarginY + 12, viewport.Height - 178));
@@ -567,6 +571,11 @@ public partial class MainWindow : Window
         hitParticles.Width = lanes.Width;
         hitParticles.Height = lanes.Height;
         if (!lanes.Ready) return;
+        var hud = PlayfieldReadouts.At(lanes);
+        PlaceReadout(SoloJudgment, hud.Judgment);
+        PlaceReadout(Combo, hud.Combo);
+        PlaceReadout(TimingCue, hud.Timing);
+        PlaceReadout(StreakBanner, hud.Milestone);
         double arrowSize = lanes.ArrowSize;
         for (int i = 0; i < 4; i++)
         {
@@ -579,6 +588,12 @@ public partial class MainWindow : Window
         TargetLine.Width = lanes.Width;
         Canvas.SetTop(TargetLine, lanes.TargetBeam);
         foreach (var visual in visible.Values) SizeNote(visual);
+
+        void PlaceReadout(FrameworkElement item, double top)
+        {
+            Canvas.SetLeft(item, Math.Max(0, (lanes.Width - item.Width) / 2));
+            Canvas.SetTop(item, top);
+        }
 
         void PositionHud(FrameworkElement hud, double x)
         {

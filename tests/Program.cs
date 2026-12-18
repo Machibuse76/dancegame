@@ -1131,4 +1131,21 @@ Test("hold arrows stay attached to the true tail as viewport clips and reverse m
     Check(shortHold.FirstVisible(HoldTrailSlice.Clip(31, 36, 400)!.Value) == 0);
 });
 
+Test("arcade HUD puts combo after judgment and score below the lane field at all cabinet sizes", () =>
+{
+    foreach (double height in new[] { 290d, 420d, 670d, 1000d })
+    {
+        var viewport = new StageViewport(1024, height);
+        foreach (bool reverse in new[] { false, true })
+        {
+            var field = viewport.Lanes with { Reverse = reverse };
+            var places = PlayfieldReadouts.At(field);
+            Check(places.Judgment < places.Combo && places.Combo < places.Timing &&
+                  places.Timing < places.Milestone && places.Milestone + 24 <= field.Height);
+        }
+        Near(viewport.ScoreTop, StageViewport.MarginY + viewport.BoardHeight);
+        Check(viewport.ScoreTop + StageViewport.ScoreRailHeight <= height);
+    }
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

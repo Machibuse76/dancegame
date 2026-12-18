@@ -164,8 +164,6 @@ public partial class MainWindow
     {
         soloOptions = playerOptions[0];
         SoloVideoShade.Fill = new SolidColorBrush(Color.FromArgb(soloOptions.BackgroundAlpha, 5, 8, 19));
-        StreakBanner.VerticalAlignment = soloOptions.Reverse ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        StreakBanner.Margin = soloOptions.Reverse ? new Thickness(22, 19, 22, 0) : new Thickness(22, 0, 22, 19);
         UpdateStageViewport(Stage.RenderSize, force: true);
     }
 }

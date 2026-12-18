@@ -756,6 +756,7 @@ Test("reverse moves receptors and hold tails without changing lane x or note tim
     Check(ribbon.ShowCap && down.Present(ribbon.Bottom) < down.Present(ribbon.Top));
 });
 Test("chart radar profiles jumps, holds, speed and stamina without double-counting chords", ChartRadarTests.Run);
+Test("groove radar plots independent chart metrics with beat offsets", ChartRadarTests.GrooveAxes);
 
 Test("music detector separates a bass tone from a treble tone and ignores phase cancellation", () =>
 {

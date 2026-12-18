@@ -106,6 +106,13 @@ internal static class Program
         songTimer.Visibility = freePlayP1.Visibility = freePlayP2.Visibility = Visibility.Visible;
         Get<Image>("Cover").Source = new System.Windows.Media.DrawingImage(new System.Windows.Media.GeometryDrawing(
             System.Windows.Media.Brushes.Teal, null, new System.Windows.Media.RectangleGeometry(new Rect(0, 0, 420, 200))));
+        var chartReader = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.Charts")!.GetMethod("ReadSm")!;
+        var fixture = "#BPMS:0=127;" + string.Concat(new[] { "Beginner", "Basic", "Difficult", "Expert", "Challenge" }
+            .Select((name, i) => $"#NOTES:dance-single::{name}:{i + 1}:0,0,0,0,0:1000\n0100\n0010\n0001;"));
+        typeof(MainWindow).GetField("charts", InstancePrivate)!.SetValue(window, chartReader.Invoke(null, [fixture]));
+        typeof(MainWindow).GetField("player1Index", InstancePrivate)!.SetValue(window, 0);
+        typeof(MainWindow).GetField("player2Index", InstancePrivate)!.SetValue(window, 3);
+        var refreshRadar = typeof(MainWindow).GetMethod("RefreshChartRadar", InstancePrivate)!;
         foreach (double width in new[] { 860d, 1280d, 1920d })
         {
             foreach (bool duo in new[] { false, true })
@@ -114,7 +121,15 @@ internal static class Program
                 Get<Border>("P2DifficultyCard").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
                 Get<TextBlock>("P1DifficultyName").Text = "SUPER EXTRA CHALLENGE";
                 Get<TextBlock>("P2DifficultyName").Text = "DIFFICULT";
+                typeof(MainWindow).GetField("duo", InstancePrivate)!.SetValue(window, duo);
+                refreshRadar.Invoke(window, null);
                 Layout(new Size(width, width == 860 ? 570 : 720));
+                var plot = Get<Grid>("RadarPlotHost");
+                var levels = (StackPanel)Get<Grid>("RadarLevelsHost").Children[0];
+                if (plot.ActualHeight < 60 || levels.Children.Count != 5 ||
+                    System.Windows.Automation.AutomationProperties.GetName(levels.Children[0]).Contains("P1 selected") != true ||
+                    System.Windows.Automation.AutomationProperties.GetName(levels.Children[3]).Contains("P2 selected") != duo)
+                    throw new Exception("The chart radar and its active difficulty markers must fit beside the song wheel.");
                 var scores = Get<Button>("WheelScores");
                 if (scores.ActualWidth < 80 || !scores.Content.ToString()!.Contains("HOLD ↓"))
                     throw new Exception("The pad score shortcut is not visible on the song wheel.");
@@ -142,7 +157,8 @@ internal static class Program
                 visible.Right > box.ActualWidth + 1 || visible.Bottom > box.ActualHeight + 1)
                 throw new Exception($"Chart label does not fit the {player} card.");
         }
-        Console.WriteLine("PASS Windows WPF chart cards fit at compact and wide widths.");
+        Console.WriteLine("PASS Windows WPF chart cards and groove radar fit at compact and wide widths.");
+        typeof(MainWindow).GetField("duo", InstancePrivate)!.SetValue(window, false);
         songTimer.Visibility = freePlayP1.Visibility = freePlayP2.Visibility = Visibility.Collapsed;
 
         Get<FrameworkElement>("Menu").Visibility = Visibility.Collapsed;

@@ -235,7 +235,10 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="6*"/></Grid.ColumnDefinitions>
       <Border BorderBrush="#4DFAE9" BorderThickness="3" CornerRadius="10" Background="#0A4258" Padding="12" Margin="0,0,12,0">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="1.1*"/>
+            <RowDefinition Height="Auto"/><RowDefinition x:Name="RadarPlotRow" Height="0"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,9">
             <Button x:Name="FirstStepButton" DockPanel.Dock="Right" Content="FIRST STEP" Padding="8,2" FontSize="12"
                     Click="OnFirstStepClick" ToolTip="Beginner songs: hold Left for Cabinet Options, then hold Right on First Step (or press F6)"/>
@@ -267,9 +270,13 @@
           </Border>
           <StackPanel Grid.Row="2" Margin="0,12,0,0">
             <TextBlock x:Name="TrackTitle" Text="ARCADE MIX" FontSize="25" FontWeight="Black" FontFamily="{StaticResource ComicFont}" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="TrackDetails" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-            <TextBlock x:Name="BestOnMenu" Style="{StaticResource Caption}" Foreground="#E4FF93" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <TextBlock x:Name="TrackDetails" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <TextBlock x:Name="BestOnMenu" Style="{StaticResource Caption}" Foreground="#E4FF93" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
           </StackPanel>
+          <Grid x:Name="RadarPlotHost" Grid.Row="3" Margin="0,4,0,0"/>
+          <Grid x:Name="RadarLevelsHost" Grid.Row="4"/>
         </Grid>
       </Border>
       <Grid Grid.Column="1">

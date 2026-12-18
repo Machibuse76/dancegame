@@ -385,8 +385,7 @@
             <Canvas x:Name="Receptors" IsHitTestVisible="False"/>
             <!-- Place every readout in the same fixed screen band as versus. -->
             <Viewbox StretchDirection="DownOnly" Margin="14,0" VerticalAlignment="Center" Height="68" IsHitTestVisible="False">
-              <TextBlock x:Name="Countdown" Foreground="#FFF2C6" FontFamily="{StaticResource ComicFont}" FontSize="61" FontWeight="Black" FontStyle="Italic"
-                         Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+              <local:CabinetType x:Name="Countdown" Foreground="#FFF2C6" GlyphHeight="53"/>
             </Viewbox>
             <Canvas x:Name="SoloReadouts" IsHitTestVisible="False">
               <Grid x:Name="SoloJudgment" Width="218" Height="40">
@@ -396,8 +395,7 @@
                   </Style.Triggers></Style></Path.Style>
                 </Path>
                 <Viewbox StretchDirection="DownOnly" Margin="13,2">
-                  <TextBlock x:Name="Feedback" FontFamily="{StaticResource ComicFont}" FontSize="37" FontWeight="Black" FontStyle="Italic"
-                             Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
+                  <local:CabinetType x:Name="Feedback" GlyphHeight="28"/>
                 </Viewbox>
               </Grid>
               <local:CabinetCombo x:Name="Combo" Width="220" Height="48"/>
@@ -405,9 +403,7 @@
                          Effect="{StaticResource PanelShadow}" TextAlignment="Center"/>
               <Border x:Name="StreakBanner" Width="238" Height="24" Background="#B1321851" BorderThickness="1"
                       CornerRadius="6" Opacity="0">
-                <TextBlock x:Name="StreakFlash" VerticalAlignment="Center" TextAlignment="Center"
-                           FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic"
-                           FontSize="14" TextTrimming="CharacterEllipsis"/>
+                <local:CabinetType x:Name="StreakFlash" GlyphHeight="12"/>
               </Border>
             </Canvas>
           </Grid>
@@ -420,7 +416,7 @@
                        FontFamily="{StaticResource ComicFont}" FontWeight="Black" FontStyle="Italic" FontSize="16"
                        TextTrimming="CharacterEllipsis"/>
             <Viewbox Grid.Column="1" Height="35" StretchDirection="DownOnly" HorizontalAlignment="Right">
-              <TextBlock x:Name="Score" FontFamily="Consolas" FontSize="38" FontWeight="Black" Foreground="#68F1FF"
+              <local:CabinetType x:Name="Score" GlyphHeight="28" Foreground="#68F1FF"
                          AutomationProperties.Name="Arcade score"/>
             </Viewbox>
           </Grid>
@@ -450,7 +446,7 @@
           <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Visible"/>
             <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Countdown}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
           </Style></Border.Style>
-          <TextBlock Text="{Binding Text, ElementName=Countdown}" FontSize="40" FontWeight="Black" FontStyle="Italic"/>
+          <local:CabinetType Text="{Binding Text, ElementName=Countdown}" GlyphHeight="36" Foreground="#FFF2C6"/>
         </Border>
       </Grid>
       <Grid x:Name="StageIntro" Visibility="Collapsed" IsHitTestVisible="False">

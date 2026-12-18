@@ -27,19 +27,19 @@ internal sealed class DuoDeck
         BorderBrush = Brushes.SandyBrown, BorderThickness = new Thickness(0, 2, 0, 0) };
     private readonly TextBlock player = Label(16);
     private readonly TextBlock chart = Label(14);
-    private readonly TextBlock score = Label(22);
+    private readonly CabinetType score = new();
     private readonly TextBlock arcadeCaption = Label(11);
     private readonly TextBlock grooveStatus = Label(12);
     private readonly bool demoCaption;
     private readonly CabinetCombo combo = new() { Width = 202, Height = 48 };
     private readonly TextBlock timingCue = Label(12);
-    private readonly TextBlock feedback = Label(26);
+    private readonly CabinetType feedback = new() { GlyphHeight = 27, Height = 38 };
     private readonly Path feedbackBurst = new()
     {
         Data = ComicArt.Burst, Stretch = Stretch.Fill, Stroke = Brushes.Gold,
         StrokeThickness = 1.8, Fill = Paint(112, 37, 15, 51), Height = 46, IsHitTestVisible = false
     };
-    private readonly TextBlock cue = Label(15);
+    private readonly CabinetType cue = new() { GlyphHeight = 12, Height = 18 };
     private readonly ProgressBar life = new() { Minimum = 0, Maximum = 1, Height = 6 };
     private readonly Dictionary<PlayStep, Note> visible = new();
     private readonly List<PlayStep> expired = new();
@@ -71,21 +71,19 @@ internal sealed class DuoDeck
     {
         demoCaption = caption is not null;
         accent = playerNumber == 1 ? ComicArt.Lane(0) : ComicArt.Lane(3);
-        foreach (var label in new[] { player, chart, feedback, timingCue, cue }) ComicArt.Lettering(label);
+        foreach (var label in new[] { player, chart, timingCue }) ComicArt.Lettering(label);
         player.Text = caption ?? $"PLAYER {playerNumber:00}";
         player.Foreground = accent;
         chart.Foreground = playerNumber == 1 ? Brushes.LightPink : Brushes.GreenYellow;
         score.Foreground = playerNumber == 1 ? Brushes.Cyan : Brushes.Orange;
-        score.FontFamily = new FontFamily("Consolas");
-        score.FontSize = demoCaption ? 23 : 35;
-        score.FontWeight = FontWeights.Black;
-        score.TextAlignment = arcadeCaption.TextAlignment = TextAlignment.Right;
+        score.GlyphHeight = demoCaption ? 18 : 27;
+        arcadeCaption.TextAlignment = TextAlignment.Right;
         chart.TextTrimming = TextTrimming.CharacterEllipsis;
         arcadeCaption.Text = "ARCADE SCORE";
         arcadeCaption.Foreground = Brushes.LightSteelBlue;
         arcadeCaption.Margin = new Thickness(0, 2, 0, 0);
         cue.Opacity = 0;
-        feedback.TextAlignment = timingCue.TextAlignment = cue.TextAlignment = TextAlignment.Center;
+        timingCue.TextAlignment = TextAlignment.Center;
         scorePanel.Children.Add(new Viewbox { Child = score, Height = demoCaption ? 26 : 38,
             StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right });
         if (demoCaption) scorePanel.Children.Add(arcadeCaption);
@@ -177,11 +175,13 @@ internal sealed class DuoDeck
             Canvas.SetLeft(receptors[i], layout.Center(i) - layout.ArrowSize / 2);
             Canvas.SetTop(receptors[i], layout.Target - layout.ArrowSize / 2);
         }
-        rail.Width = targetLine.Width = feedback.Width = timingCue.Width = cue.Width = width;
+        rail.Width = targetLine.Width = timingCue.Width = cue.Width = width;
         Canvas.SetTop(targetLine, layout.TargetBeam);
         Canvas.SetTop(rail, layout.Reverse ? field.Height - rail.Height : 0);
         feedbackBurst.Width = Math.Min(205, width * .85);
         Canvas.SetLeft(feedbackBurst, (width - feedbackBurst.Width) / 2);
+        feedback.Width = Math.Min(width, 191);
+        Canvas.SetLeft(feedback, (width - feedback.Width) / 2);
         var hud = PlayfieldReadouts.At(layout);
         Canvas.SetTop(feedbackBurst, hud.Judgment - 3);
         Canvas.SetTop(feedback, hud.Judgment + 3);

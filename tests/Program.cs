@@ -1148,4 +1148,16 @@ Test("arcade HUD puts combo after judgment and score below the lane field at all
     }
 });
 
+Test("cabinet block lettering covers arcade captions with distinct, fixed-width score digits", () =>
+{
+    var glyphs = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!/-+. ";
+    Check(glyphs.All(c => CabinetGlyphs.RowsFor(c).Length == CabinetGlyphs.Rows * 2));
+    Check("0123456789".Select(CabinetGlyphs.RowsFor).Distinct().Count() == 10);
+    Check(CabinetGlyphs.Width("00010000") == CabinetGlyphs.Width("11111111"));
+    Check(CabinetGlyphs.Width("MARVELOUS") > CabinetGlyphs.Width("GOOD"));
+    Check(CabinetGlyphs.RowsFor(' ') == new string('0', CabinetGlyphs.Rows * 2));
+    foreach (char c in glyphs.Where(c => c != ' '))
+        Check(CabinetGlyphs.RowsFor(c).Any(d => d != '0'));
+});
+
 Console.WriteLine($"{passed} rhythm-game and arcade tests passed.");

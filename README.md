@@ -2,7 +2,7 @@
 
 The cabinet uses an original comic-book skin: candy-color sticker arrows, burst judgments, and a vector sneaker mascot on the attract marquee and on tracks without cover art. The skin is shared by Solo, 2P, and autoplay demos; background video brightness is still adjustable in Cabinet Options.
 
-A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled. Gameplay uses one full-width music-video canvas behind both decks, lightly drawn lane guides, bright outlined arrows, and slim gold cabinet trim. Versus keeps life meters up top. Both modes show colored scores along the bottom and a large pink combo count with a cyan label directly below the judgment. Cabinet and player background settings still control dimming.
+A Windows WPF, one- or two-player four-panel rhythm game. The arcade skin and timing are original; no DDR graphics, music, or branding are bundled. Gameplay uses one full-width music-video canvas behind both decks, lightly drawn lane guides, bright outlined arrows, and slim gold cabinet trim. Versus keeps life meters up top. Both modes show colored scores along the bottom and a large pink combo count with a cyan label directly below the judgment. The score, judgments, and callouts use the game’s original block-letter alphabet, with no fonts to install. Cabinet and player background settings still control dimming.
 
 ## Play
 

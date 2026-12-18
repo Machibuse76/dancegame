@@ -126,13 +126,13 @@ internal static class Program
             {
                 Get<TextBlock>("StreakStatus").Text = i % 2 == 0 ? "NEXT 10" : "OVERDRIVE / 50";
                 Get<TextBlock>("StreakValue").Text = i % 2 == 0 ? "1" : "200";
-                Get<TextBlock>("Countdown").Text = i % 2 == 0 ? "" : "LEAVE STAGE?";
+                Get<CabinetType>("Countdown").Text = i % 2 == 0 ? "" : "LEAVE STAGE?";
                 paintLeds.Invoke(edgeLeds, [i / 20d, (19 - i) / 20d, true]);
                 Get<Grid>("StageIntro").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Get<TextBlock>("StageIntroTitle").Text = "EXTRA STAGE";
                 Get<TextBlock>("StageIntroLine").Text = "HERE WE GO!";
                 Get<TextBlock>("StageIntroTrack").Text = new string('W', 70);
-                Get<TextBlock>("Score").Text = (i * 50000).ToString("00000000");
+                Get<CabinetType>("Score").Text = (i * 50000).ToString("00000000");
                 Get<CabinetCombo>("Combo").Count = i % 3 == 0 ? 0 : i * 51;
                 var liveCombo = Get<CabinetCombo>("Combo");
                 if ((i % 3 != 0) != (liveCombo.Visibility == Visibility.Visible) || liveCombo.IsHitTestVisible)
@@ -148,7 +148,7 @@ internal static class Program
                 Get<Border>("P2ComboPlaque").Visibility = i % 2 != 0 ? Visibility.Visible : Visibility.Collapsed;
                 Get<TextBlock>("P2ComboValue").Text = "×1.5";
                 Get<TextBlock>("PlayingTitle").Text = i % 2 == 0 ? "Track" : new string('W', 65);
-                Get<TextBlock>("Feedback").Text = i % 2 == 0 ? "" : "MARVELOUS";
+                Get<CabinetType>("Feedback").Text = i % 2 == 0 ? "" : "MARVELOUS";
                 Get<Border>("StreakBanner").Opacity = i % 2 == 0 ? 0 : 1;
                 Get<FrameworkElement>("BackdropVideo").Visibility = i % 2 == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Layout(size);

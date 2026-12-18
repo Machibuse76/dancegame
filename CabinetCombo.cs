@@ -9,8 +9,7 @@ namespace PacDancegameDemo;
 public sealed class CabinetCombo : Viewbox
 {
     private static readonly Brush NumberInk = MakeNumberInk();
-    private readonly TextBlock number = new() { FontSize = 48, FontFamily = new FontFamily("Arial Black, Segoe UI"),
-        FontWeight = FontWeights.Black, Foreground = NumberInk };
+    private readonly CabinetType number = new() { GlyphHeight = 39, Foreground = NumberInk };
     private int count;
 
     public CabinetCombo()
@@ -18,9 +17,7 @@ public sealed class CabinetCombo : Viewbox
         StretchDirection = StretchDirection.DownOnly;
         IsHitTestVisible = false;
         Visibility = Visibility.Hidden;
-        ComicArt.Lettering(number);
-        var word = new TextBlock { Text = "COMBO", FontSize = 16, Foreground = Brushes.Cyan, Margin = new(7, 0, 1, 9) };
-        ComicArt.Lettering(word);
+        var word = new CabinetType { Text = "COMBO", GlyphHeight = 12, Foreground = Brushes.Cyan, Margin = new(7, 0, 1, 4) };
         var pair = new StackPanel { Orientation = Orientation.Horizontal };
         number.VerticalAlignment = word.VerticalAlignment = VerticalAlignment.Bottom;
         pair.Children.Add(number);

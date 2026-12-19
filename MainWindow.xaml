@@ -499,89 +499,177 @@
       </Grid>
     </Grid>
 
-    <Grid Grid.Row="1" x:Name="Results" Visibility="Collapsed">
-      <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center" StretchDirection="DownOnly" Margin="16,8">
-        <Border Width="730" Background="{StaticResource Steel}" BorderBrush="#FFE291" BorderThickness="4"
-                CornerRadius="22" Padding="19,10,19,14">
-          <StackPanel>
-            <Grid Height="86">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="118"/><ColumnDefinition/><ColumnDefinition Width="118"/></Grid.ColumnDefinitions>
-              <Grid x:Name="ResultMascotHost"/>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock x:Name="ResultsTitle" FontSize="30" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
-                           FontStyle="Italic" TextAlignment="Center" Foreground="#CBDBFF"/>
-                <TextBlock x:Name="RevealCaption" FontSize="19" FontWeight="Black" Foreground="#FFDD7B" TextAlignment="Center"/>
-              </StackPanel>
-            </Grid>
-            <Grid x:Name="ResultsAwards">
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="ResultPlayer2Column"/></Grid.ColumnDefinitions>
-              <Border x:Name="GradeCard1" Grid.Column="0" Margin="5" Background="#501027" BorderBrush="#5FF4E4"
-                      BorderThickness="2" CornerRadius="14" Padding="13,7" RenderTransformOrigin=".5,.5">
-                <StackPanel>
-                  <TextBlock Text="PLAYER 1" FontSize="16" FontWeight="Black" Foreground="#5FF4E4" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultChart1" TextTrimming="CharacterEllipsis" FontSize="14" Foreground="#FFF1BF" TextAlignment="Center"/>
-                  <Grid x:Name="GradeSeal1" Height="127" RenderTransformOrigin=".5,.5">
-                    <Path Width="214" Data="{StaticResource ComicBurst}" Stretch="Fill" Fill="#6F347D" Stroke="#FFC66B" StrokeThickness="2"/>
-                    <Viewbox StretchDirection="DownOnly" Margin="31,8">
-                      <TextBlock x:Name="Grade" FontSize="85" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
-                                 FontStyle="Italic" Foreground="#CEFF63" Effect="{StaticResource PanelShadow}"/>
-                    </Viewbox>
-                    <Canvas IsHitTestVisible="False">
-                      <Border x:Name="P1RecordStamp" Visibility="Collapsed" Canvas.Right="0" Canvas.Top="0"
-                              Background="#FFE4A1" BorderBrush="#FFAC46" BorderThickness="2" CornerRadius="6" Padding="6,2"
-                              RenderTransformOrigin=".5,.5">
-                        <Border.RenderTransform><RotateTransform Angle="6"/></Border.RenderTransform>
-                        <TextBlock Text="NEW RECORD!" Foreground="#51274B" FontSize="13" FontWeight="Black" FontStyle="Italic"/>
-                      </Border>
-                    </Canvas>
-                  </Grid>
-                  <TextBlock x:Name="ResultsScore" FontSize="19" FontWeight="Black" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultArcade1" FontSize="17" FontWeight="Black" Foreground="#FFE28D" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultBonus1" FontSize="12" FontWeight="Bold" Foreground="#FFE28D" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultsAward" FontSize="15" FontWeight="Black" Foreground="#5FF4E4" TextAlignment="Center" Margin="0,2,0,3"/>
-                  <TextBlock x:Name="ResultBreakdown1" FontSize="14" Foreground="#ECDEF9" TextAlignment="Center"/>
-                </StackPanel>
-              </Border>
-              <Border x:Name="GradeCard2" Grid.Column="1" Margin="5" Background="#501027" BorderBrush="#FF9ECC"
-                      BorderThickness="2" CornerRadius="14" Padding="13,7" RenderTransformOrigin=".5,.5">
-                <StackPanel>
-                  <TextBlock Text="PLAYER 2" FontSize="16" FontWeight="Black" Foreground="#FF9ECC" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultChart2" TextTrimming="CharacterEllipsis" FontSize="14" Foreground="#FFF1BF" TextAlignment="Center"/>
-                  <Grid x:Name="GradeSeal2" Height="127" RenderTransformOrigin=".5,.5">
-                    <Path Width="214" Data="{StaticResource ComicBurst}" Stretch="Fill" Fill="#523D91" Stroke="#FFC66B" StrokeThickness="2"/>
-                    <Viewbox StretchDirection="DownOnly" Margin="31,8">
-                      <TextBlock x:Name="Grade2" FontSize="85" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
-                                 FontStyle="Italic" Foreground="#8BFBFF" Effect="{StaticResource PanelShadow}"/>
-                    </Viewbox>
-                    <Canvas IsHitTestVisible="False">
-                      <Border x:Name="P2RecordStamp" Visibility="Collapsed" Canvas.Right="0" Canvas.Top="0"
-                              Background="#FFE4A1" BorderBrush="#FFAC46" BorderThickness="2" CornerRadius="6" Padding="6,2"
-                              RenderTransformOrigin=".5,.5">
-                        <Border.RenderTransform><RotateTransform Angle="6"/></Border.RenderTransform>
-                        <TextBlock Text="NEW RECORD!" Foreground="#51274B" FontSize="13" FontWeight="Black" FontStyle="Italic"/>
-                      </Border>
-                    </Canvas>
-                  </Grid>
-                  <TextBlock x:Name="ResultsScore2" FontSize="19" FontWeight="Black" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultArcade2" FontSize="17" FontWeight="Black" Foreground="#FFE28D" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultBonus2" FontSize="12" FontWeight="Bold" Foreground="#FFE28D" TextAlignment="Center"/>
-                  <TextBlock x:Name="ResultsAward2" FontSize="15" FontWeight="Black" Foreground="#FF9ECC" TextAlignment="Center" Margin="0,2,0,3"/>
-                  <TextBlock x:Name="ResultBreakdown2" FontSize="14" Foreground="#ECDEF9" TextAlignment="Center"/>
-                </StackPanel>
-              </Border>
-            </Grid>
-            <Grid MinHeight="62">
-              <StackPanel x:Name="ResultsBadges" VerticalAlignment="Center">
-                <TextBlock x:Name="ResultsJudges" FontSize="15" Foreground="#CBD5F9" TextAlignment="Center" TextWrapping="Wrap"/>
-              </StackPanel>
-            </Grid>
-            <StackPanel x:Name="ResultControls" Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button x:Name="ResultScores" Content="← / ↓  HIGH SCORES" Margin="0,0,8,0" Click="OnSongScoresClick"
-                      AutomationProperties.Name="High scores (tap Left or Down)"/>
-              <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" Click="OnBackClick"/>
+    <Grid Grid.Row="1" x:Name="Results" Visibility="Collapsed" ClipToBounds="True" Background="#080E26">
+      <Rectangle IsHitTestVisible="False">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+            <GradientStop x:Name="ResultBackdropGlow" Color="#15444E" Offset="0"/>
+            <GradientStop Color="#09142F" Offset=".43"/>
+            <GradientStop Color="#132B49" Offset="1"/>
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+      <Viewbox Stretch="Fill" IsHitTestVisible="False">
+        <Canvas Width="1200" Height="540">
+          <Path x:Name="ResultCircuit" Data="M -100,505 L 312,95 393,95 454,34 826,34 M 144,575 L 505,216 697,216 836,77 1148,77 1275,-50 M 711,575 L 1028,258 1114,258 1250,121"
+                Stroke="#75FFCB" StrokeThickness="4" Opacity=".39"/>
+          <Path Data="M -100,525 L 282,144 425,144 477,94 764,94 M 680,575 L 1001,247 1066,247 1251,64"
+                Stroke="#5EF0FF" StrokeThickness="2" Opacity=".46"/>
+          <Path Data="M 17,468 L 160,326 195,326 56,468 Z M 925,42 L 992,-23 1012,-23 945,42 Z M 1090,432 L 1250,272 1250,320 1139,432 Z"
+                Fill="#4B6FFFDD"/>
+        </Canvas>
+      </Viewbox>
+      <Rectangle Fill="{StaticResource CabinetGrid}" Opacity=".32" IsHitTestVisible="False"/>
+      <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center" StretchDirection="DownOnly" Margin="14,4">
+        <Grid Width="1080">
+          <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="44"/></Grid.RowDefinitions>
+          <Grid>
+            <Path Data="M 1,1 L 1019,1 1080,56 0,56 Z" Stretch="Fill" Fill="#F1132541" Stroke="#FFD66A" StrokeThickness="1.5"/>
+            <Grid x:Name="ResultMascotHost" Width="86" HorizontalAlignment="Left" Margin="9,0,0,0" IsHitTestVisible="False"/>
+            <TextBlock x:Name="ResultStageLabel" Margin="99,0,0,0" FontSize="15" FontWeight="Black"
+                       Foreground="#ACDFF0" VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="205" TextTrimming="CharacterEllipsis"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock x:Name="ResultsTitle" FontSize="31" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
+                         FontStyle="Italic" TextAlignment="Center" Foreground="#FFF2BD" Text="RESULTS"/>
+              <TextBlock x:Name="RevealCaption" FontSize="14" FontWeight="Black" Foreground="#89FFF0" TextAlignment="Center"/>
             </StackPanel>
+            <Border x:Name="ResultTimerBadge" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Margin="0,0,59,0" CornerRadius="13" BorderThickness="1" BorderBrush="#81FFDF" Background="#0B1F38" Padding="11,3">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="NEXT IN" FontSize="12" FontWeight="Black" Foreground="#A4FFE9" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock x:Name="ResultTimerValue" Text="00" FontSize="22" FontWeight="Black" Foreground="#FFF3BA"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Row="1" x:Name="ResultsAwards" Margin="0,7,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4*"/><ColumnDefinition x:Name="ResultSongColumn" Width="2.5*"/>
+                <ColumnDefinition x:Name="ResultPlayer2Column" Width="0"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="GradeCard1" Grid.Column="0" Margin="0,0,0,0" Background="#E90D1931"
+                      BorderBrush="#60EAF5" BorderThickness="1,3,1,2" CornerRadius="6">
+                <StackPanel>
+                  <DockPanel Background="#E6172D47" Height="33" LastChildFill="True">
+                    <TextBlock x:Name="ResultPlayerName1" Text="PLAYER 1" DockPanel.Dock="Left" Margin="9,0,9,0"
+                               FontSize="15" FontWeight="Black" Foreground="#60EAF5" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ResultChart1" FontSize="15" FontWeight="Black" TextTrimming="CharacterEllipsis"
+                               TextAlignment="Right" Foreground="#FFF2BA" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  </DockPanel>
+                  <Grid Height="106" Margin="6,2,6,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.12*"/></Grid.ColumnDefinitions>
+                    <Grid x:Name="GradeSeal1" RenderTransformOrigin=".5,.5">
+                      <Rectangle RadiusX="12" RadiusY="12" Margin="5,6" Fill="#381B5081" Stroke="#60EAF5" StrokeThickness="1.4" Opacity=".65"/>
+                      <Viewbox StretchDirection="DownOnly" Margin="10,4">
+                        <TextBlock x:Name="Grade" FontSize="92" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
+                                   FontStyle="Italic" Foreground="#FFF2B6" Effect="{StaticResource PanelShadow}"/>
+                      </Viewbox>
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,1,7,0">
+                      <TextBlock Text="RANKED SCORE" FontSize="13" FontWeight="Black" Foreground="#60EAF5" TextAlignment="Center"/>
+                      <Viewbox Height="51" StretchDirection="DownOnly">
+                        <TextBlock x:Name="ResultsScore" FontSize="47" FontWeight="Black" FontFamily="{StaticResource ComicFont}"/>
+                      </Viewbox>
+                      <TextBlock x:Name="ResultAccuracy1" FontSize="15" Foreground="#D9F4FF" FontWeight="Black" TextAlignment="Center"/>
+                    </StackPanel>
+                    <Border x:Name="P1RecordStamp" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Background="#FFE4A1" BorderBrush="#FFAC46" BorderThickness="2" CornerRadius="5" Padding="6,1"
+                            Margin="0,0,4,0" RenderTransformOrigin=".5,.5">
+                      <Border.RenderTransform><RotateTransform Angle="5"/></Border.RenderTransform>
+                      <TextBlock Text="NEW RECORD!" Foreground="#51274B" FontSize="12" FontWeight="Black" FontStyle="Italic"/>
+                    </Border>
+                  </Grid>
+                  <TextBlock x:Name="ResultsAward" Height="25" FontSize="15" FontWeight="Black" Foreground="#60EAF5"
+                             TextAlignment="Center" Margin="5,0,5,0"/>
+                  <Border Background="#60EAF5" Height="24" Padding="9,2">
+                    <TextBlock Text="STEP DETAILS" Foreground="#101A34" FontSize="15" FontWeight="Black"/>
+                  </Border>
+                  <local:ResultJudgmentTable x:Name="ResultBreakdown1"/>
+                  <StackPanel Background="#EA142542" Margin="0,1,0,0">
+                    <TextBlock x:Name="ResultArcade1" FontFamily="{StaticResource ComicFont}" FontSize="20" FontWeight="Black"
+                               Foreground="#FFE28D" TextAlignment="Center" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="ResultBonus1" FontSize="12" FontWeight="Bold" Foreground="#E8DBA0"
+                               Height="18" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="5,0,5,0"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border x:Name="ResultJacketCard" Grid.Column="1" Background="#E90D1931" BorderBrush="#FFD676"
+                      BorderThickness="1,3,1,2" CornerRadius="6" Margin="8,0">
+                <Grid Margin="5">
+                  <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <TextBlock Text="PLAYED TRACK" FontSize="14" FontWeight="Black" Foreground="#FFD676" TextAlignment="Center"/>
+                  <Border Grid.Row="1" Background="#231D48" CornerRadius="4" ClipToBounds="True" Margin="0,3">
+                    <Grid>
+                      <Rectangle Fill="{StaticResource CabinetGrid}" Opacity=".60"/>
+                      <Image x:Name="ResultJacket" Stretch="Uniform" MaxHeight="285" Margin="3" AutomationProperties.Name="Song cover art"/>
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Row="2" Background="#FA152B45" Margin="0,3,0,0">
+                    <TextBlock x:Name="ResultTrackTitle" FontSize="22" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
+                               Foreground="White" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,3,6,0"/>
+                    <TextBlock x:Name="ResultTrackMeta" FontSize="14" FontWeight="Black" Foreground="#B8F5FF"
+                               TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="5,0,5,5"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <Border x:Name="GradeCard2" Grid.Column="2" Margin="0,0,0,0" Background="#E90D1931"
+                      BorderBrush="#FF94D3" BorderThickness="1,3,1,2" CornerRadius="6">
+                <StackPanel>
+                  <DockPanel Background="#E6172D47" Height="33" LastChildFill="True">
+                    <TextBlock x:Name="ResultPlayerName2" Text="PLAYER 2" DockPanel.Dock="Left" Margin="9,0,9,0"
+                               FontSize="15" FontWeight="Black" Foreground="#FF94D3" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ResultChart2" FontSize="15" FontWeight="Black" TextTrimming="CharacterEllipsis"
+                               TextAlignment="Right" Foreground="#FFF2BA" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  </DockPanel>
+                  <Grid Height="106" Margin="6,2,6,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.12*"/></Grid.ColumnDefinitions>
+                    <Grid x:Name="GradeSeal2" RenderTransformOrigin=".5,.5">
+                      <Rectangle RadiusX="12" RadiusY="12" Margin="5,6" Fill="#381B5081" Stroke="#FF94D3" StrokeThickness="1.4" Opacity=".65"/>
+                      <Viewbox StretchDirection="DownOnly" Margin="10,4">
+                        <TextBlock x:Name="Grade2" FontSize="92" FontFamily="{StaticResource ComicFont}" FontWeight="Black"
+                                   FontStyle="Italic" Foreground="#FFF2B6" Effect="{StaticResource PanelShadow}"/>
+                      </Viewbox>
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,1,7,0">
+                      <TextBlock Text="RANKED SCORE" FontSize="13" FontWeight="Black" Foreground="#FF94D3" TextAlignment="Center"/>
+                      <Viewbox Height="51" StretchDirection="DownOnly">
+                        <TextBlock x:Name="ResultsScore2" FontSize="47" FontWeight="Black" FontFamily="{StaticResource ComicFont}"/>
+                      </Viewbox>
+                      <TextBlock x:Name="ResultAccuracy2" FontSize="15" Foreground="#D9F4FF" FontWeight="Black" TextAlignment="Center"/>
+                    </StackPanel>
+                    <Border x:Name="P2RecordStamp" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Background="#FFE4A1" BorderBrush="#FFAC46" BorderThickness="2" CornerRadius="5" Padding="6,1"
+                            Margin="0,0,4,0" RenderTransformOrigin=".5,.5">
+                      <Border.RenderTransform><RotateTransform Angle="5"/></Border.RenderTransform>
+                      <TextBlock Text="NEW RECORD!" Foreground="#51274B" FontSize="12" FontWeight="Black" FontStyle="Italic"/>
+                    </Border>
+                  </Grid>
+                  <TextBlock x:Name="ResultsAward2" Height="25" FontSize="15" FontWeight="Black" Foreground="#FF94D3"
+                             TextAlignment="Center" Margin="5,0,5,0"/>
+                  <Border Background="#FF94D3" Height="24" Padding="9,2">
+                    <TextBlock Text="STEP DETAILS" Foreground="#101A34" FontSize="15" FontWeight="Black"/>
+                  </Border>
+                  <local:ResultJudgmentTable x:Name="ResultBreakdown2"/>
+                  <StackPanel Background="#EA142542" Margin="0,1,0,0">
+                    <TextBlock x:Name="ResultArcade2" FontFamily="{StaticResource ComicFont}" FontSize="20" FontWeight="Black"
+                               Foreground="#FFE28D" TextAlignment="Center" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="ResultBonus2" FontSize="12" FontWeight="Bold" Foreground="#E8DBA0"
+                               Height="18" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="5,0,5,0"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+          </Grid>
+          <Grid Grid.Row="2" MinHeight="46">
+            <StackPanel x:Name="ResultsBadges" VerticalAlignment="Center" Margin="10,2">
+              <TextBlock x:Name="ResultsJudges" FontSize="15" FontWeight="Bold" Foreground="#CBD5F9"
+                         TextAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel x:Name="ResultControls" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="ResultScores" Content="← / ↓  HIGH SCORES" FontSize="19" Margin="0,0,9,0" Click="OnSongScoresClick"
+                    AutomationProperties.Name="High scores (tap Left or Down)"/>
+            <Button x:Name="ResultsContinue" Content="TRACK SELECT  ›" FontSize="19" Click="OnBackClick"/>
           </StackPanel>
-        </Border>
+        </Grid>
       </Viewbox>
     </Grid>
     <Grid Grid.Row="1" x:Name="Attract" Visibility="Collapsed" Background="{StaticResource Cabinet}" MouseDown="OnWakeAttract">

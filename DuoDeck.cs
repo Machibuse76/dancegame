@@ -264,7 +264,7 @@ internal sealed class DuoDeck
         feedbackUntil = wallTime + .62;
         bool milestone = streak.Update(round.Combo);
         combo.Count = round.Combo;
-        timingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= .025
+        timingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= Round.TimingReadoutWindow
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         if (milestone)
         {

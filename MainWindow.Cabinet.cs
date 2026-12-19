@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,6 +8,8 @@ namespace PacDancegameDemo;
 public partial class MainWindow
 {
     private const int OptionCabinetSound = 23;
+    private static readonly Brush ResultGold = ResultGradeInk("#FFF9CD", "#FFE26F", "#D99526");
+    private static readonly Brush ResultPink = ResultGradeInk("#FFF1FA", "#FF8AAF", "#DC4276");
     private readonly CabinetSounds cabinetSounds = new();
     private readonly ScaleTransform gradeStamp1 = new(1, 1), gradeStamp2 = new(1, 1);
     private CabinetMascot stageMascot = null!, resultMascot = null!;
@@ -61,7 +64,7 @@ public partial class MainWindow
         stageMascot.View.Visibility = Visibility.Collapsed;
         // Behind the gameplay surfaces: neither artwork nor animation can reflow the lanes.
         Stage.Children.Insert(1, stageMascot.View);
-        resultMascot = new(art, 118, 86);
+        resultMascot = new(art, 82, 53);
         ResultMascotHost.Children.Add(resultMascot.View);
         GradeSeal1.RenderTransform = gradeStamp1;
         GradeSeal2.RenderTransform = gradeStamp2;
@@ -90,13 +93,38 @@ public partial class MainWindow
             stageMascot.Draw(stageBeat?.At(seconds) ?? seconds * 2);
     }
 
+    private static Brush ResultGradeInk(string top, string middle, string bottom)
+    {
+        var brush = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top),
+            (Color)ColorConverter.ConvertFromString(bottom), 90);
+        brush.GradientStops.Insert(1, new GradientStop((Color)ColorConverter.ConvertFromString(middle), .50));
+        brush.Freeze();
+        return brush;
+    }
+
+    private void SetResultsTrack(bool failed, bool versus, string stage)
+    {
+        ResultStageLabel.Text = stage;
+        ResultTrackTitle.Text = selectedSong?.Name ?? "";
+        ResultTrackMeta.Text = $"{(versus ? "VERSUS" : "SINGLE")}   •   {(practice ? settings.Bpm : SelectedChart?.Bpm ?? 120):0.##} BPM";
+        ResultJacket.Source = selectedSong is { } song
+            ? Cover.Source ?? Thumbnail(song) : (ImageSource)FindResource("KickMascot");
+        ResultCircuit.Stroke = failed ? Brushes.HotPink : Brushes.Aquamarine;
+        ResultBackdropGlow.Color = failed ? Color.FromRgb(77, 28, 65) : Color.FromRgb(21, 68, 78);
+        ResultSongColumn.Width = new GridLength(versus ? 2 : 2.5, GridUnitType.Star);
+    }
+
     private void SetGradeCard(Round run, bool failed, bool first, string chart)
     {
         var grade = first ? Grade : Grade2;
         grade.Text = GradeFor(run, failed);
-        grade.Foreground = failed ? Brushes.HotPink : first ? Brushes.GreenYellow : Brushes.Aqua;
+        grade.Foreground = failed ? ResultPink : ResultGold;
+        string player = first ? "PLAYER 1" : "PLAYER 2";
+        string profile = initials[first ? 0 : 1];
+        (first ? ResultPlayerName1 : ResultPlayerName2).Text = $"{player}  /  {profile}";
         (first ? ResultChart1 : ResultChart2).Text = chart;
-        (first ? ResultsScore : ResultsScore2).Text = $"RANKED {run.Score:0000000}  ·  {run.Accuracy:P1}";
+        (first ? ResultsScore : ResultsScore2).Text = run.Score.ToString("N0", CultureInfo.CurrentCulture);
+        (first ? ResultAccuracy1 : ResultAccuracy2).Text = $"{run.Accuracy:P1} ACCURACY";
         var arcadeLine = first ? ResultArcade1 : ResultArcade2;
         var bonusLine = first ? ResultBonus1 : ResultBonus2;
         arcadeLine.Text = $"ARCADE {run.ArcadeScore:0000000}";
@@ -108,9 +136,7 @@ public partial class MainWindow
             _ => "NO BONUS POINTS"
         };
         SetFullComboAward(run, failed, first);
-        int[] c = run.Counts;
-        (first ? ResultBreakdown1 : ResultBreakdown2).Text =
-            $"MARV {c[0]}  ·  PERF {c[1]}  ·  GREAT {c[2]}\nGOOD {c[3]}  ·  MISS {c[4]}  ·  HOLD OK {run.Holds}";
+        (first ? ResultBreakdown1 : ResultBreakdown2).Paint(run);
     }
 
     private void BeginGradeReveal(bool failed, bool fullCombo, bool unlockedExtra)
@@ -122,6 +148,8 @@ public partial class MainWindow
         extraEarned = unlockedExtra;
         resultPose = failed ? MascotPose.Failed : fullCombo ? MascotPose.FullCombo : MascotPose.Clear;
         ResultsTitle.Text = "RESULTS";
+        ResultsTitle.Foreground = Brushes.White;
+        ResultTimerBadge.Visibility = Visibility.Collapsed;
         RevealCaption.Text = "CHECKING YOUR STEPS…";
         ResultsAwards.Opacity = 0;
         ResultsBadges.Visibility = Visibility.Collapsed;
@@ -141,6 +169,7 @@ public partial class MainWindow
             revealHasLanded = true;
             ResultsTitle.Text = marathonChampion ? "GRAND CHAMPION!" : resultFailed ? "STAGE FAILED"
                 : GradeCard2.Visibility == Visibility.Visible ? "VERSUS RESULTS" : "STAGE CLEAR!";
+            ResultsTitle.Foreground = resultFailed ? Brushes.LightPink : Brushes.LemonChiffon;
             RevealCaption.Text = marathonChampion ? (marathon?.MaxDifficulty == true ? "MAX-DIFFICULTY LAP CLEARED" : "MAX DIFFICULTY UNLOCKED")
                 : marathonFailed ? "MARATHON OVER"
                 : extraEarned ? "EXTRA STAGE UNLOCKED!" : resultPose == MascotPose.FullCombo ? "FULL COMBO!" : "";

@@ -142,12 +142,14 @@ internal sealed class PlayStep(Step step)
 
 internal sealed class Round
 {
-    internal const double MarvelousWindow = .0225, PerfectWindow = .045, GreatWindow = .090, Window = .140;
+    internal const double MarvelousWindow = .0225, PerfectWindow = .045, GreatWindow = .090, Window = .140, TimingReadoutWindow = .025;
     public List<PlayStep> Steps { get; }
     public int[] Counts { get; } = new int[5];
     public int Combo { get; private set; }
     public int BestCombo { get; private set; }
     public int Holds { get; private set; }
+    public int EarlyHits { get; private set; }
+    public int LateHits { get; private set; }
     public double? LastTimingError { get; private set; }
     public int LastJudgedLane { get; private set; } = -1;
     public double Life { get; private set; } = .65;
@@ -249,6 +251,8 @@ internal sealed class Round
         if (step.State == StepState.Holding) holding[step.Note.Lane] = null;
         step.State = StepState.Done;
         LastTimingError = judge == Judge.Miss ? null : step.TimingError;
+        if (LastTimingError <= -TimingReadoutWindow) EarlyHits++;
+        else if (LastTimingError >= TimingReadoutWindow) LateHits++;
         LastJudgedLane = step.Note.Lane;
         Counts[(int)judge]++;
         int points = judge switch { Judge.Marvelous or Judge.Perfect => 5, Judge.Great => 4, Judge.Good => 2, _ => 0 };

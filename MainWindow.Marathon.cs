@@ -86,6 +86,7 @@ public partial class MainWindow
         {
             marathonAdvanceAt = -1;
             marathonAdvanceShown = -1;
+            if (ResultTimerBadge.Visibility == Visibility.Visible) ResultTimerBadge.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -95,7 +96,9 @@ public partial class MainWindow
         if (seconds != marathonAdvanceShown)
         {
             marathonAdvanceShown = seconds;
-            ResultsContinue.Content = $"{(marathonChampion ? "MAX ROUND" : "RANDOM NEXT")}  {seconds}s  ›";
+            ResultTimerValue.Text = seconds.ToString("00");
+            ResultTimerBadge.Visibility = Visibility.Visible;
+            ResultsContinue.Content = marathonChampion ? "MAX ROUND  ›" : "RANDOM NEXT  ›";
         }
         if (seconds == 0 && (UiMask | SecondMask) == 0) AdvanceFromResults();
     }

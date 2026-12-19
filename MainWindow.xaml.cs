@@ -444,7 +444,7 @@ public partial class MainWindow : Window
         double wall = interfaceClock.Elapsed.TotalSeconds;
         if (duoRound) firstDeck.Judged(judge, hold, streakEffects, wall, HitEffectsRunning);
         else if (timing.HitParticles && HitEffectsRunning) hitParticles.Emit(round.LastJudgedLane, judge, hold, wall, round.LastTimingError);
-        TimingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= .025
+        TimingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= Round.TimingReadoutWindow
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
         Feedback.Foreground = ComicArt.Judgment(judge);
@@ -1398,13 +1398,14 @@ public partial class MainWindow : Window
         string firstChart = PlayingChart.Text;
         string recordLine = RecordStage(result, failed, other, firstChart, chart2);
         bool unlockedExtra = arcade is { IsExtraStage: true, Completed: false };
+        SetResultsTrack(overallFailed, other is not null, StageIntroTitle.Text);
         StopStage();
         ScreenTitle.Text = "RESULTS";
         ScreenSub.Text = selectedSong?.Name.ToUpperInvariant() ?? "SINGLE PLAY";
         ModeBadge.Text = "JUDGING";
         SetGradeCard(result, failed, first: true, firstChart);
         GradeCard2.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
-        ResultPlayer2Column.Width = other is null ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        ResultPlayer2Column.Width = other is null ? new GridLength(0) : new GridLength(4, GridUnitType.Star);
         if (other is not null) SetGradeCard(other, other.Failed, first: false, chart2 ?? "CHART");
         ResultsJudges.Text = recordLine.TrimStart();
         ResultsJudges.Foreground = marathonChampion ? Brushes.Gold : new SolidColorBrush(Color.FromRgb(203, 213, 249));

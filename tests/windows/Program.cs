@@ -348,13 +348,15 @@ internal static class Program
         foreach (bool duo in new[] { false, true })
         {
             Get<Border>("GradeCard2").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
-            Get<ColumnDefinition>("ResultPlayer2Column").Width = duo ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            Get<ColumnDefinition>("ResultPlayer2Column").Width = duo ? new GridLength(4, GridUnitType.Star) : new GridLength(0);
+            Get<ColumnDefinition>("ResultSongColumn").Width = new GridLength(duo ? 2 : 2.5, GridUnitType.Star);
             Get<TextBlock>("Grade").Text = "AAA";
             Get<TextBlock>("Grade2").Text = "AA";
             Get<TextBlock>("ResultChart1").Text = new string('W', 70);
             Get<TextBlock>("ResultChart2").Text = "CHALLENGE   •   19";
             Get<TextBlock>("RevealCaption").Text = "EXTRA STAGE UNLOCKED!";
-            Get<TextBlock>("ResultsScore").Text = "RANKED  1000000  ·  100.0%";
+            Get<TextBlock>("ResultsScore").Text = "1,000,000";
+            Get<TextBlock>("ResultTrackTitle").Text = "A VERY LONG SONG TITLE THAT NEEDS TO FIT ON THE RESULTS SCREEN";
             Get<TextBlock>("ResultArcade1").Text = "ARCADE  1873000";
             Get<TextBlock>("ResultBonus1").Text = "COMBO +823,000   ·   FULL COMBO +50,000";
             Get<TextBlock>("ResultArcade2").Text = "ARCADE  1463900";
@@ -375,11 +377,11 @@ internal static class Program
             Get<Border>("P1RecordStamp").Visibility = Visibility.Visible;
             Get<Border>("P2RecordStamp").Visibility = duo ? Visibility.Visible : Visibility.Collapsed;
             Layout(new Size(860, 480));
-            foreach (string card in duo ? new[] { "GradeCard1", "GradeCard2" } : new[] { "GradeCard1" })
+            foreach (string card in duo ? new[] { "GradeCard1", "GradeCard2", "ResultJacketCard" } : new[] { "GradeCard1", "ResultJacketCard" })
             {
                 var el = Get<Border>(card);
                 if (el.TransformToAncestor(root).TransformBounds(new Rect(el.RenderSize)) is var bounds &&
-                    (bounds.Width < 180 || bounds.Left < 0 || bounds.Right > 860 || bounds.Top < 0 || bounds.Bottom > 480))
+                    (bounds.Width < (card == "ResultJacketCard" ? 90 : 180) || bounds.Left < 0 || bounds.Right > 860 || bounds.Top < 0 || bounds.Bottom > 480))
                     throw new Exception($"{card} is clipped at the compact cabinet size.");
             }
         }

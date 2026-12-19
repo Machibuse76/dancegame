@@ -363,6 +363,17 @@ Test("calibration rejects duplicate beats and outliers, while speed affects only
     Near(options.JudgeTime(1.04), 1);
     Near(options.Approach(2), 4);
 });
+Test("result timing counts only successful early and late steps outside the HUD window", () =>
+{
+    var run = new Round([new(0, 1), new(1, 2), new(2, 3), new(3, 4, 5), new(0, 6)]);
+    Check(run.Press(0, .969) && run.Press(1, 2.033) && run.Press(2, 3.01));
+    Check(run.Press(3, 3.969));
+    run.Release(3, 4.5);
+    run.Advance(7);
+    Check(run.EarlyHits == 1 && run.LateHits == 1 && run.BestCombo == 3);
+    Check(run.Counts[(int)Judge.Miss] == 2);
+});
+
 Test("signed judgements expose early and late independently of grade", () =>
 {
     var r = new Round([new(0, 1), new(1, 2), new(2, 3, 4)]);

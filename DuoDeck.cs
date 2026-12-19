@@ -45,6 +45,7 @@ internal sealed class DuoDeck
     private readonly List<PlayStep> expired = new();
     private readonly Streak streak = new();
     private readonly MilestoneBurst streakBurst = new();
+    private readonly LaneStreakParticles laneStreak = new() { Name = "DeckLaneStreak" };
     private readonly HitParticleLayer particles = new();
     public bool HitParticles { get; set; } = true;
     private readonly Brush accent;
@@ -107,6 +108,7 @@ internal sealed class DuoDeck
         }
         targetLine.Fill = accent;
         targetLine.Opacity = .32;
+        field.Children.Add(laneStreak);
         field.Children.Add(targetLine);
         field.Children.Add(rail);
         field.Children.Add(streakBurst);
@@ -159,8 +161,8 @@ internal sealed class DuoDeck
         scorePanel.Width = Math.Max(0, width * .59 - 12);
         Canvas.SetLeft(scorePanel, width * .41);
         Canvas.SetTop(scorePanel, 0);
-        notes.Width = targets.Width = streakBurst.Width = particles.Width = field.Width;
-        notes.Height = targets.Height = streakBurst.Height = particles.Height = field.Height;
+        notes.Width = targets.Width = streakBurst.Width = laneStreak.Width = particles.Width = field.Width;
+        notes.Height = targets.Height = streakBurst.Height = laneStreak.Height = particles.Height = field.Height;
         layout = new(field.Width, field.Height, modifiers.Reverse);
         backgroundShade.Width = field.Width;
         backgroundShade.Height = field.Height;
@@ -201,6 +203,7 @@ internal sealed class DuoDeck
         bool active = showStreakEffects && streak.Tier > 0;
         int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
         double elapsed = wallTime - cueAt;
+        laneStreak.Paint(layout, effectTier, wallTime);
         streakBurst.Paint(streak.Tier, elapsed, active && cueAt >= 0);
         cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
         rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;
@@ -269,7 +272,7 @@ internal sealed class DuoDeck
             cue.Text = streak.Tier == 4 ? "100 COMBO FEVER" : $"{streak.Milestone} STREAK";
             cue.Foreground = rail.Fill = StreakColors[streak.Tier];
         }
-        else if (streak.Tier == 0) { cueAt = -1; streakBurst.Clear(); }
+        else if (streak.Tier == 0) { cueAt = -1; streakBurst.Clear(); laneStreak.Clear(); }
         WriteScore();
     }
 
@@ -288,6 +291,7 @@ internal sealed class DuoDeck
         timingCue.Text = "";
         rail.Opacity = cue.Opacity = 0;
         streakBurst.Clear();
+        laneStreak.Clear();
         WriteScore();
     }
 
@@ -307,6 +311,7 @@ internal sealed class DuoDeck
         showStreakEffects = false;
         rail.Opacity = cue.Opacity = 0;
         streakBurst.Clear();
+        laneStreak.Clear();
         cueAt = -1;
         SetGrooveReaction(GrooveFrame.Normal);
         WriteScore();

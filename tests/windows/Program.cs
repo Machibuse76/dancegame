@@ -143,6 +143,13 @@ internal static class Program
         var particles = fxField.Children.OfType<FrameworkElement>().Single(el => el.Name == "SoloHitParticles");
         if (particles.IsHitTestVisible || fxField.Children.IndexOf(particles) >= fxField.Children.IndexOf(Get<Canvas>("Notes")))
             throw new Exception("Hit particles must stay behind arrows and should never intercept input.");
+        var ambientSolo = fxField.Children.OfType<FrameworkElement>().Single(el => el.Name == "SoloLaneStreak");
+        var ambientDeck = deckField.Children.OfType<FrameworkElement>().Single(el => el.Name == "DeckLaneStreak");
+        var duoTargets = (Canvas)deckType.GetField("targets", InstancePrivate)!.GetValue(checkedDeck)!;
+        if (ambientSolo.IsHitTestVisible || ambientDeck.IsHitTestVisible ||
+            fxField.Children.IndexOf(ambientSolo) >= fxField.Children.IndexOf(Get<Canvas>("Notes")) ||
+            deckField.Children.IndexOf(ambientDeck) >= deckField.Children.IndexOf(duoTargets))
+            throw new Exception("Lane ambience must stay behind the arrows in solo and versus.");
         // The extra streak art is layered below, never a transform on the head.
         var trailCanvas = new Canvas();
         var trailHead = new Border { Width = 70, Height = 70 };

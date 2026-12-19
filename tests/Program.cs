@@ -1109,6 +1109,30 @@ Test("streak wakes grow with the combo, mirror behind reverse notes and stay lan
     }
 });
 
+Test("lane ambience gets denser by tier, stays faint, and mirrors in reverse", () =>
+{
+    Check(LaneStreakParticle.Count(0) == 0 && LaneStreakParticle.Count(5) == 0);
+    int prior = 0;
+    for (int tier = 1; tier <= 4; tier++)
+    {
+        int count = LaneStreakParticle.Count(tier);
+        Check(count > prior && count <= 12);
+        prior = count;
+        for (int lane = 0; lane < 4; lane++)
+        for (int slot = 0; slot < count; slot++)
+        {
+            var p = LaneStreakParticle.At(tier, lane, slot, 3.5, false);
+            var reverse = LaneStreakParticle.At(tier, lane, slot, 3.5, true);
+            Check(p.X is > .08 and < .92 && Math.Abs(p.X - .5) > .24);
+            Check(p.Radius is > 0 and < 4 && p.Opacity is >= 0 and <= .34);
+            Check(p.Y is >= .06 and <= .95 && Math.Abs(p.Y + reverse.Y - 1) < .00001);
+            Check(p.X == reverse.X && p.Angle == -reverse.Angle);
+        }
+    }
+    Check(LaneStreakParticle.At(0, 0, 0, 0, false) == default);
+    Check(LaneStreakParticle.At(4, 0, 0, 2, false) != LaneStreakParticle.At(4, 0, 0, 3, false));
+});
+
 Test("cabinet rail lamps climb once, stay bounded, and hold still on reduced motion", () =>
 {
     var early = MilestoneFrame.At(4, .35, true, true)!.Value;

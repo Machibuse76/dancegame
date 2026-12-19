@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private LaneLayout lanes;
     private readonly Streak streak = new();
     private readonly MilestoneBurst streakBurst = new();
+    private readonly LaneStreakParticles laneStreak = new() { Name = "SoloLaneStreak" };
     private readonly HitParticleLayer hitParticles = new() { Name = "SoloHitParticles" };
     private const int OptionHitParticles = 25;
     private readonly ScrollClock scrollClock = new();
@@ -92,6 +93,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeScreenFades();
+        Field.Children.Insert(Field.Children.IndexOf(TargetBeam), laneStreak);
         Field.Children.Insert(Field.Children.IndexOf(Notes), streakBurst);
         Field.Children.Insert(Field.Children.IndexOf(Notes), hitParticles);
         InitializeSongWheel();
@@ -469,6 +471,7 @@ public partial class MainWindow : Window
         {
             streakCueStart = -1;
             streakBurst.Clear();
+            laneStreak.Clear();
             StreakRail.Opacity = StreakBanner.Opacity = 0;
         }
         else if (milestone)
@@ -484,10 +487,12 @@ public partial class MainWindow : Window
         if (!streakEffects || streak.Tier == 0)
         {
             streakBurst.Clear();
+            laneStreak.Clear();
             StreakRail.Opacity = StreakBanner.Opacity = 0;
             return;
         }
         double elapsed = Math.Max(0, wall - streakCueStart);
+        laneStreak.Paint(lanes, streak.Tier, wall);
         streakBurst.Paint(streak.Tier, elapsed, streakCueStart >= 0);
         // A single eased highlight, not a repeating flash or a stage transform.
         double fade = Math.Clamp(1 - elapsed / 1.05, 0, 1);
@@ -583,8 +588,8 @@ public partial class MainWindow : Window
         Canvas.SetTop(RightHud, Math.Max(StageViewport.MarginY + 12, viewport.Height - 178));
 
         lanes = viewport.Lanes with { Reverse = soloOptions.Reverse };
-        hitParticles.Width = lanes.Width;
-        hitParticles.Height = lanes.Height;
+        hitParticles.Width = laneStreak.Width = lanes.Width;
+        hitParticles.Height = laneStreak.Height = lanes.Height;
         if (!lanes.Ready) return;
         var hud = PlayfieldReadouts.At(lanes);
         PlaceReadout(SoloJudgment, hud.Judgment);

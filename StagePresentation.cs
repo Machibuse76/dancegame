@@ -179,6 +179,28 @@ internal readonly record struct StreakWakeParticle(double X, double Y, double Ra
     }
 }
 
+// A low-density, normalized field so ambience is independent of chart motion.
+internal readonly record struct LaneStreakParticle(double X, double Y, double Radius, double Opacity, double Angle)
+{
+    public static int Count(int tier) => tier switch { 1 => 3, 2 => 5, 3 => 8, 4 => 11, _ => 0 };
+
+    public static LaneStreakParticle At(int tier, int lane, int index, double seconds, bool reverse)
+    {
+        if (lane is < 0 or > 3 || index < 0 || index >= Count(tier) || !double.IsFinite(seconds)) return default;
+        double offset = index * .61803398875 + lane * .372 + .13;
+        double cycle = offset + seconds * (.076 + .017 * tier + .013 * (index % 4));
+        double travel = cycle - Math.Floor(cycle);
+        double y = .94 - .87 * travel;
+        double sway = Math.Sin(seconds * .92 + offset * Math.Tau);
+        double x = (index % 2 == 0 ? .16 : .84) + .075 * sway;
+        double taper = Math.Min(1, Math.Min(travel, 1 - travel) * 5);
+        double radius = (1.15 + .28 * tier + .32 * (index % 3)) * (.74 + .26 * taper);
+        double opacity = (.12 + .052 * tier) * taper;
+        double angle = sway * .8 + offset;
+        return new(x, reverse ? 1 - y : y, radius, opacity, reverse ? -angle : angle);
+    }
+}
+
 internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }
 
 internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity, bool Animated)

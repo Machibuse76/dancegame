@@ -1133,6 +1133,18 @@ Test("lane ambience gets denser by tier, stays faint, and mirrors in reverse", (
     Check(LaneStreakParticle.At(4, 0, 0, 2, false) != LaneStreakParticle.At(4, 0, 0, 3, false));
 });
 
+Test("streak lane tint grows with the combo but stays transparent", () =>
+{
+    Check(LaneStreakParticle.TintOpacity(0) == 0 && LaneStreakParticle.TintOpacity(5) == 0);
+    double previous = 0;
+    for (int tier = 1; tier <= 4; tier++)
+    {
+        double opacity = LaneStreakParticle.TintOpacity(tier);
+        Check(opacity > previous && opacity < .25);
+        previous = opacity;
+    }
+});
+
 Test("cabinet rail lamps climb once, stay bounded, and hold still on reduced motion", () =>
 {
     var early = MilestoneFrame.At(4, .35, true, true)!.Value;

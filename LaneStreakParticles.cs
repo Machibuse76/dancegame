@@ -10,11 +10,16 @@ internal sealed class LaneStreakParticles : FrameworkElement
     private static readonly Geometry Diamond = Shape("M 0,-1 L .62,0 0,1 -.62,0 Z");
     private static readonly Geometry Ember = Shape("M 0,-1 L .52,.25 .08,1 -.55,.40 Z");
     private static readonly Geometry Confetti = Shape("M -.72,-.55 L .66,-.80 .68,.63 -.61,.86 Z");
+    private static readonly Brush[] LaneTint = Enumerable.Range(0, 4).Select(CreateLaneTint).ToArray();
+    private readonly DrawingVisual tint = new();
     private readonly DrawingVisual drawing = new();
+    private Size tintSize;
+    private bool tintDrawn;
     private (LaneLayout Layout, int Tier, double Tick)? drawn;
 
     public LaneStreakParticles()
     {
+        AddVisualChild(tint);
         AddVisualChild(drawing);
         IsHitTestVisible = false;
         Focusable = false;
@@ -22,16 +27,25 @@ internal sealed class LaneStreakParticles : FrameworkElement
         UseLayoutRounding = false;
     }
 
-    protected override int VisualChildrenCount => 1;
-    protected override Visual GetVisualChild(int index) =>
-        index == 0 ? drawing : throw new ArgumentOutOfRangeException(nameof(index));
+    protected override int VisualChildrenCount => 2;
+    protected override Visual GetVisualChild(int index) => index switch
+    {
+        0 => tint, 1 => drawing, _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
 
     public void Paint(LaneLayout layout, int tier, double wall)
     {
         int count = LaneStreakParticle.Count(tier);
-        if (count == 0 || !layout.Ready || !double.IsFinite(wall) || !SystemParameters.ClientAreaAnimation)
+        if (count == 0 || !layout.Ready || !double.IsFinite(wall))
         {
             Clear();
+            return;
+        }
+
+        PaintTint(layout, tier);
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            ClearParticles();
             return;
         }
 
@@ -65,11 +79,47 @@ internal sealed class LaneStreakParticles : FrameworkElement
         }
     }
 
+    private void PaintTint(LaneLayout layout, int tier)
+    {
+        tint.Opacity = LaneStreakParticle.TintOpacity(tier);
+        var size = new Size(layout.Width, layout.Height);
+        if (tintDrawn && size == tintSize) return;
+        tintSize = size;
+        tintDrawn = true;
+        double width = size.Width / 4;
+        using var dc = tint.RenderOpen();
+        for (int lane = 0; lane < 4; lane++)
+            dc.DrawRectangle(LaneTint[lane], null, new Rect(lane * width, 0, width, size.Height));
+    }
+
     public void Clear()
+    {
+        // Keep the cached rail geometry. Opacity zero doesn't lay anything out.
+        if (tintDrawn) tint.Opacity = 0;
+        ClearParticles();
+    }
+
+    private void ClearParticles()
     {
         if (drawn is null) return;
         drawn = null;
         using var dc = drawing.RenderOpen();
+    }
+
+    private static Brush CreateLaneTint(int lane)
+    {
+        var hue = ((SolidColorBrush)ComicArt.Lane(lane)).Color;
+        Color WithAlpha(byte alpha) => Color.FromArgb(alpha, hue.R, hue.G, hue.B);
+        var edge = WithAlpha(255);
+        var center = WithAlpha(102);
+        // Leave the middle of the lane especially clear for notes and video.
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new(0, .5), EndPoint = new(1, .5),
+            GradientStops = { new(edge, 0), new(center, .24), new(center, .76), new(edge, 1) }
+        };
+        brush.Freeze();
+        return brush;
     }
 
     private static Geometry Shape(string data)

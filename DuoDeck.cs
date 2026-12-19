@@ -203,7 +203,7 @@ internal sealed class DuoDeck
         bool active = showStreakEffects && streak.Tier > 0;
         int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
         double elapsed = wallTime - cueAt;
-        laneStreak.Paint(layout, effectTier, wallTime);
+        laneStreak.Paint(layout, active ? streak.Tier : 0, wallTime);
         streakBurst.Paint(streak.Tier, elapsed, active && cueAt >= 0);
         cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
         rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;

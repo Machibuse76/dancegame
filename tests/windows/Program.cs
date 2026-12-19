@@ -150,6 +150,17 @@ internal static class Program
             fxField.Children.IndexOf(ambientSolo) >= fxField.Children.IndexOf(Get<Canvas>("Notes")) ||
             deckField.Children.IndexOf(ambientDeck) >= deckField.Children.IndexOf(duoTargets))
             throw new Exception("Lane ambience must stay behind the arrows in solo and versus.");
+        // The tint and particles are separate drawings: the steady tint works
+        // even with Windows animations off, and doesn't obscure the notes.
+        var ambientType = ambientSolo.GetType();
+        var laneTintLayout = Activator.CreateInstance(typeof(MainWindow).Assembly.GetType("PacDancegameDemo.LaneLayout")!,
+            [400d, 300d, false]);
+        ambientType.GetMethod("Paint")!.Invoke(ambientSolo, [laneTintLayout, 4, 2d]);
+        var tintDrawing = (System.Windows.Media.DrawingVisual)System.Windows.Media.VisualTreeHelper.GetChild(ambientSolo, 0);
+        if (tintDrawing.Drawing.Children.Count != 4 || tintDrawing.Opacity <= 0 || tintDrawing.Opacity >= .25)
+            throw new Exception("An active streak must shade all four lanes without obscuring the video.");
+        ambientType.GetMethod("Clear")!.Invoke(ambientSolo, null);
+        if (tintDrawing.Opacity != 0) throw new Exception("A broken streak must switch off the tint.");
         // The extra streak art is layered below, never a transform on the head.
         var trailCanvas = new Canvas();
         var trailHead = new Border { Width = 70, Height = 70 };

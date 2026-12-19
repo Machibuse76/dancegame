@@ -183,6 +183,7 @@ internal readonly record struct StreakWakeParticle(double X, double Y, double Ra
 internal readonly record struct LaneStreakParticle(double X, double Y, double Radius, double Opacity, double Angle)
 {
     public static int Count(int tier) => tier switch { 1 => 3, 2 => 5, 3 => 8, 4 => 11, _ => 0 };
+    public static double TintOpacity(int tier) => tier switch { 1 => .12, 2 => .15, 3 => .19, 4 => .23, _ => 0 };
 
     public static LaneStreakParticle At(int tier, int lane, int index, double seconds, bool reverse)
     {

@@ -58,6 +58,11 @@ internal sealed class CabinetSounds : IDisposable
         player.Play();
     }
 
+    public void Stop(CabinetCue cue)
+    {
+        if (ready.Contains(cue) && players.TryGetValue(cue, out var player)) player.Stop();
+    }
+
     public void Stop()
     {
         foreach (var (cue, player) in players)

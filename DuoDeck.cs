@@ -255,7 +255,7 @@ internal sealed class DuoDeck
     {
         if (round is null || failed) return;
         showStreakEffects = streakEffects;
-        if (HitParticles && showHit) particles.Emit(round.LastJudgedLane, judge, hold, wallTime);
+        if (HitParticles && showHit) particles.Emit(round.LastJudgedLane, judge, hold, wallTime, round.LastTimingError);
         feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
         feedback.Foreground = ComicArt.Judgment(judge);
         feedbackUntil = wallTime + .62;
@@ -266,7 +266,7 @@ internal sealed class DuoDeck
         if (milestone)
         {
             cueAt = wallTime;
-            cue.Text = $"{streak.Milestone} STREAK";
+            cue.Text = streak.Tier == 4 ? "100 COMBO FEVER" : $"{streak.Milestone} STREAK";
             cue.Foreground = rail.Fill = StreakColors[streak.Tier];
         }
         else if (streak.Tier == 0) { cueAt = -1; streakBurst.Clear(); }

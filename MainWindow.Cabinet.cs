@@ -13,6 +13,8 @@ public partial class MainWindow
     private MascotBeat? stageBeat;
     private MascotPose resultPose;
     private double revealStarted = -1;
+    private double lastStreakChime = double.NegativeInfinity;
+    private CabinetCue? playingStreakChime;
     private bool revealHasLanded, resultFailed, extraEarned;
     private int pendingResultScoresPlayer;
     private const double PromptAfter = 2.25;
@@ -20,6 +22,20 @@ public partial class MainWindow
     private bool ResultRevealPending => revealStarted >= 0 && !revealHasLanded;
 
     private bool HitEffectsRunning => started && !settlingResults && !confirmingExit && IsActive;
+
+    private void PlayStreakChime(Round run, Judge judge, double wall)
+    {
+        if (!streakEffects || !HitEffectsRunning || judge == Judge.Miss || run.Failed) return;
+        int tier = Streak.MilestoneTier(run.Combo);
+        if (tier == 0) return;
+        var next = tier == 4 ? CabinetCue.ComboFever : CabinetCue.StreakRise;
+        if (wall - lastStreakChime < .55 && (next != CabinetCue.ComboFever || playingStreakChime == next)) return;
+        if (next == CabinetCue.ComboFever && playingStreakChime == CabinetCue.StreakRise)
+            cabinetSounds.Stop(CabinetCue.StreakRise);
+        lastStreakChime = wall;
+        playingStreakChime = next;
+        cabinetSounds.Play(next);
+    }
 
     private void SetHitParticles(bool on)
     {

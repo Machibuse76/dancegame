@@ -102,6 +102,33 @@ internal sealed class MilestoneBurst : FrameworkElement
             };
             Put(draw, geometry, brush, x - size * .5, y - size * .5, size, size);
         }
+        DrawCabinetLamps(draw, edge, height, sky, frame);
+    }
+
+    private static void DrawCabinetLamps(DrawingContext draw, double edge, double height, double sky, MilestoneFrame frame)
+    {
+        double size = Math.Clamp(edge * .20, 3, 10);
+        double x = 2 + size * .5;
+        for (int i = 0; i < frame.LampCount; i++)
+        {
+            double y = height - sky * (.10 + .81 * i / (frame.LampCount - 1d));
+            Brush color = frame.Motif switch
+            {
+                MilestoneMotif.Sparks => Cyan,
+                MilestoneMotif.Lightning => i % 2 == 0 ? Lilac : Ice,
+                MilestoneMotif.Fire => i % 2 == 0 ? Gold : Peach,
+                _ => i % 3 == 0 ? Gold : i % 3 == 1 ? Pink : Cyan
+            };
+            var center = new Point(x, y);
+            double light = frame.LampLevel(i);
+            draw.PushOpacity(light * .28);
+            draw.DrawEllipse(color, null, center, size * .85, size * .85);
+            draw.Pop();
+            draw.PushOpacity(light);
+            draw.DrawRoundedRectangle(color, null, new Rect(x - size / 2, y - size / 2, size, size), 2, 2);
+            draw.DrawEllipse(Ice, null, center, size * .15, size * .15);
+            draw.Pop();
+        }
     }
 
     private static void DrawFlames(DrawingContext draw, double edge, double height, double sky, double p, int side)

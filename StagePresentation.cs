@@ -87,6 +87,7 @@ internal sealed class Streak
     private static readonly int[] Levels = [10, 25, 50, 100];
     public int Count { get; private set; }
     public int Tier { get; private set; }
+    public static int MilestoneTier(int combo) => Array.IndexOf(Levels, combo) + 1;
     public int Milestone => Tier == 0 ? 0 : Levels[Tier - 1];
     public int? Next => Tier < Levels.Length ? Levels[Tier] : null;
 
@@ -140,7 +141,7 @@ internal readonly record struct HoldArrowPattern(double Size, double Stride, dou
 
 internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }
 
-internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity)
+internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity, bool Animated)
 {
     public static MilestoneFrame? At(int tier, double elapsed, bool enabled, bool animated)
     {
@@ -148,10 +149,21 @@ internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Prog
         double duration = tier switch { 1 => .72, 2 => .92, 3 => 1.36, _ => 1.58 };
         double progress = elapsed / duration;
         if (progress >= 1) return null;
-        if (!animated) return new((MilestoneMotif)(tier - 1), .25, .64);
+        if (!animated) return new((MilestoneMotif)(tier - 1), .25, .64, false);
         double fadeIn = Math.Clamp(progress / .15, 0, 1);
         double fadeOut = Math.Clamp((1 - progress) / .41, 0, 1);
-        return new((MilestoneMotif)(tier - 1), progress, fadeIn * fadeOut * .84);
+        return new((MilestoneMotif)(tier - 1), progress, fadeIn * fadeOut * .84, true);
+    }
+
+    public int LampCount => Motif == MilestoneMotif.Confetti ? 11 : Motif == MilestoneMotif.Fire ? 9 : 7;
+
+    public double LampLevel(int index)
+    {
+        if (index < 0 || index >= LampCount) return 0;
+        if (!Animated) return .60;
+        // One upward sweep, with the bulbs staying softly lit behind it.
+        double distance = Math.Clamp(Progress / .69, 0, 1.1) - index / (double)(LampCount - 1);
+        return .16 + .84 * Math.Clamp((distance + .06) / .16, 0, 1);
     }
 
     public static double EdgeWidth(double fieldWidth) =>

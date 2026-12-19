@@ -148,6 +148,8 @@ public partial class MainWindow
     {
         WakeAttract();
         BeginMarathon();
+        lastStreakChime = double.NegativeInfinity;
+        playingStreakChime = null;
         if (arcadeOn && (arcade is null || arcade.Completed || arcade.Players != (duo ? 2 : 1))) arcade = new(duo ? 2 : 1);
         if (!arcadeOn) arcade = null;
         duoRound = duo;
@@ -210,8 +212,10 @@ public partial class MainWindow
         secondDeck.Begin(secondRound, p2.Label, playerOptions[1]);
         secondRound.Judged += (judge, hold) =>
         {
-            secondDeck.Judged(judge, hold, streakEffects, interfaceClock.Elapsed.TotalSeconds, HitEffectsRunning);
+            double wall = interfaceClock.Elapsed.TotalSeconds;
+            secondDeck.Judged(judge, hold, streakEffects, wall, HitEffectsRunning);
             if (secondRound is not { } r2) return;
+            PlayStreakChime(r2, judge, wall);
             if (!settlingResults && !confirmingExit && !r2.Failed && IsActive &&
                 callouts.Step(judge, hold, secondOldCombo, r2.Combo) is { Priority: > CalloutPriority.Judgement } cue)
                 announcer.Play(cue);

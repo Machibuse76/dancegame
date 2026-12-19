@@ -1055,25 +1055,46 @@ Test("a missed note removes full combo eligibility without corrupting ranked sco
 
 Test("hit particles differ by judgment, fade quickly, and honor reduced motion", () =>
 {
-    Check(HitParticleFrame.At(Judge.Good, false, .03, true) is { Motif: HitMotif.Dust, Count: 4 });
-    Check(HitParticleFrame.At(Judge.Great, false, .03, true) is { Motif: HitMotif.Sparks, Count: 7 });
+    Check(HitParticleFrame.At(Judge.Good, false, .03, true) is { Motif: HitMotif.Dust });
+    Check(HitParticleFrame.At(Judge.Great, false, .03, true) is { Motif: HitMotif.Shards });
     var start = HitParticleFrame.At(Judge.Perfect, false, .02, true)!.Value;
     var end = HitParticleFrame.At(Judge.Perfect, false, .29, true)!.Value;
-    Check(start is { Motif: HitMotif.Starburst, Count: 11 } && end.Progress > start.Progress && end.Opacity < start.Opacity);
-    Check(HitParticleFrame.At(Judge.Marvelous, true, .34, true) is { Motif: HitMotif.HoldHalo, Count: 9 });
-    Check(HitParticleFrame.At(Judge.Marvelous, true, .36, true) is null);
+    Check(start.Motif == HitMotif.Starburst && end.Progress > start.Progress && end.Opacity < start.Opacity);
+    Check(HitParticleFrame.At(Judge.Marvelous, false, .12, true, 0) is { Motif: HitMotif.Prism, Count: 22 });
+    Check(HitParticleFrame.At(Judge.Marvelous, true, .34, true) is { Motif: HitMotif.HoldHalo });
+    Check(HitParticleFrame.At(Judge.Marvelous, true, .44, true) is null);
     Check(HitParticleFrame.At(Judge.Marvelous, true, .1, false) is null);
     Check(HitParticleFrame.At(Judge.Miss, false, .02, true) is null);
 });
+Test("tighter timing gets more particles within the same grade, early or late", () =>
+{
+    var tight = HitParticleFrame.At(Judge.Perfect, false, .12, true, .023)!.Value;
+    var loose = HitParticleFrame.At(Judge.Perfect, false, .12, true, .044)!.Value;
+    Check(tight.Motif == loose.Motif && tight.Count > loose.Count && tight.Opacity > loose.Opacity);
+    Check(HitParticleFrame.At(Judge.Perfect, false, .12, true, -.023) == tight);
+    Check(HitParticleFrame.At(Judge.Perfect, false, .12, true, double.NaN) is { Precision: .5 });
+});
+
+Test("cabinet rail lamps climb once, stay bounded, and hold still on reduced motion", () =>
+{
+    var early = MilestoneFrame.At(4, .35, true, true)!.Value;
+    var late = MilestoneFrame.At(4, 1.12, true, true)!.Value;
+    Check(early.LampCount == 11 && early.LampLevel(0) > early.LampLevel(10));
+    Check(late.LampLevel(10) > early.LampLevel(10) && late.LampLevel(0) == 1 && late.LampLevel(11) == 0);
+    var still = MilestoneFrame.At(4, .35, true, false)!.Value;
+    Check(still.LampLevel(0) == still.LampLevel(10));
+    Check(Streak.MilestoneTier(99) == 0 && Streak.MilestoneTier(100) == 4 && Streak.MilestoneTier(101) == 0);
+});
+
 Test("simultaneous panels and hold releases report the exact hit lanes without scoring changes", () =>
 {
     var round = new Round([new(0, 1), new(3, 1), new(1, 2, 3)]);
     var bank = new HitParticleBank();
     var otherPlayer = new HitParticleBank();
     double wall = 1;
-    round.Judged += (judge, hold) => bank.Emit(round.LastJudgedLane, judge, hold, wall);
+    round.Judged += (judge, hold) => bank.Emit(round.LastJudgedLane, judge, hold, wall, round.LastTimingError);
     Check(round.Press(0, 1) && round.Press(3, 1));
-    Check(bank.At(0, 1.03, true) is { Motif: HitMotif.Starburst } && bank.At(3, 1.03, true) is { Motif: HitMotif.Starburst });
+    Check(bank.At(0, 1.03, true) is { Motif: HitMotif.Prism, Count: 22 } && bank.At(3, 1.03, true) is { Motif: HitMotif.Prism, Count: 22 });
     Check(bank.At(1, 1.03, true) is null && otherPlayer.At(0, 1.03, true) is null);
     wall = 2;
     Check(round.Press(1, 2) && bank.At(1, 2.02, true) is null);

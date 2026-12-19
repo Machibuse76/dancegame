@@ -441,7 +441,7 @@ public partial class MainWindow : Window
         if (round is null) return;
         double wall = interfaceClock.Elapsed.TotalSeconds;
         if (duoRound) firstDeck.Judged(judge, hold, streakEffects, wall, HitEffectsRunning);
-        else if (timing.HitParticles && HitEffectsRunning) hitParticles.Emit(round.LastJudgedLane, judge, hold, wall);
+        else if (timing.HitParticles && HitEffectsRunning) hitParticles.Emit(round.LastJudgedLane, judge, hold, wall, round.LastTimingError);
         TimingCue.Text = round.LastTimingError is double delta && Math.Abs(delta) >= .025
             ? $"{(delta < 0 ? "EARLY" : "LATE")} {Math.Abs(delta * 1000):0} ms" : "";
         Feedback.Text = hold ? "HOLD OK" : judge.ToString().ToUpperInvariant();
@@ -450,6 +450,7 @@ public partial class MainWindow : Window
         if (callouts.Count > 0 && !settlingResults && !confirmingExit && !round.Failed && IsActive)
             announcer.Play(callouts.Step(judge, hold, streak.Count, round.Combo));
         UpdateStreak(round.Combo);
+        PlayStreakChime(round, judge, wall);
         Score.Text = round.ArcadeScore.ToString("00000000");
         Groove.Value = round.Life;
         GrooveValue.Text = $"{round.Life:P0}";
@@ -473,7 +474,7 @@ public partial class MainWindow : Window
         else if (milestone)
         {
             streakCueStart = interfaceClock.Elapsed.TotalSeconds;
-            StreakFlash.Text = $"{streak.Milestone} STREAK  /  {StreakNames[streak.Tier]}";
+            StreakFlash.Text = streak.Tier == 4 ? "100 COMBO FEVER" : $"{streak.Milestone} STREAK  /  {StreakNames[streak.Tier]}";
             StreakFlash.Foreground = StreakBanner.BorderBrush = StreakRail.BorderBrush = StreakColors[streak.Tier];
         }
     }

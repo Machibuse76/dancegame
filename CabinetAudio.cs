@@ -6,7 +6,7 @@ namespace PacDancegameDemo;
 internal enum CabinetCue
 {
     Wheel, Join, Starting, Finale, Drumroll, Clear, Fail, Extra,
-    Danger, Comeback, FullCombo, GreatFullCombo, PerfectFullCombo, MarvelousFullCombo, NewRecord
+    Danger, Comeback, FullCombo, GreatFullCombo, PerfectFullCombo, MarvelousFullCombo, NewRecord, StreakRise, ComboFever
 }
 
 internal static class CabinetAudio
@@ -27,6 +27,9 @@ internal static class CabinetAudio
                 (i * .089, .086, 0d, .18 + i * .053)).ToArray(),
             CabinetCue.Clear => [(0, .18, 523.25, .55), (.09, .2, 659.25, .54),
                 (.18, .33, 783.99, .55), (.18, .28, 392, .22)],
+            CabinetCue.StreakRise => [(0, .12, 784, .40), (.066, .14, 1046.50, .39), (.14, .19, 1318.51, .32)],
+            CabinetCue.ComboFever => [(0, .10, 523.25, .40), (.06, .11, 659.25, .42), (.12, .12, 783.99, .41),
+                (.19, .12, 1046.50, .44), (.27, .29, 1567.98, .36), (.27, .26, 1046.50, .24), (.27, .24, 523.25, .27)],
             CabinetCue.Danger => [(0, .14, 196, .37), (.19, .17, 174.61, .4)],
             CabinetCue.Comeback => [(0, .12, 329.63, .46), (.09, .16, 493.88, .45), (.18, .25, 659.25, .46)],
             CabinetCue.FullCombo => [(0, .14, 440, .51), (.12, .16, 554.37, .53), (.24, .26, 659.25, .55)],

@@ -142,7 +142,7 @@ internal sealed class PlayStep(Step step)
 
 internal sealed class Round
 {
-    internal const double Window = .140;
+    internal const double MarvelousWindow = .0225, PerfectWindow = .045, GreatWindow = .090, Window = .140;
     public List<PlayStep> Steps { get; }
     public int[] Counts { get; } = new int[5];
     public int Combo { get; private set; }
@@ -179,7 +179,7 @@ internal sealed class Round
 
     public static Judge Timing(double absoluteError) => absoluteError switch
     {
-        <= .0225 => Judge.Marvelous, <= .045 => Judge.Perfect, <= .090 => Judge.Great,
+        <= MarvelousWindow => Judge.Marvelous, <= PerfectWindow => Judge.Perfect, <= GreatWindow => Judge.Great,
         <= Window => Judge.Good, _ => Judge.Miss
     };
 

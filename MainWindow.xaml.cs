@@ -493,7 +493,7 @@ public partial class MainWindow : Window
         }
         double elapsed = Math.Max(0, wall - streakCueStart);
         laneStreak.Paint(lanes, streak.Tier, streak.Count, wall);
-        streakBurst.Paint(streak.Tier, elapsed, streakCueStart >= 0);
+        streakBurst.Paint(lanes, streak.Tier, elapsed, streakCueStart >= 0);
         // A single eased highlight, not a repeating flash or a stage transform.
         double fade = Math.Clamp(1 - elapsed / 1.05, 0, 1);
         StreakRail.Opacity = .34 + streak.Tier * .09 + .24 * fade * fade;

@@ -217,6 +217,20 @@ internal readonly record struct LaneStreakParticle(double X, double Y, double Ra
     }
 }
 
+// Keep the celebration beside the hit line, where the player is looking.
+internal readonly record struct MilestoneBand(double Top, double Height)
+{
+    public double Bottom => Top + Height;
+
+    // Mirror placement, but keep the sprites upright in both scroll directions.
+    public static MilestoneBand At(LaneLayout field)
+    {
+        double height = Math.Min(165, field.Height * .41);
+        double top = Math.Clamp(field.StandardTarget - height * .34, 0, field.Height - height);
+        return new(field.Reverse ? field.Present(top + height) : top, height);
+    }
+}
+
 internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }
 
 internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity, bool Animated)

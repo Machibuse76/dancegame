@@ -692,6 +692,21 @@ Test("pad initials editor wraps letters and keeps its cursor in three slots", ()
     editor.Rotate(1);
     Check(editor.Cursor == 2 && editor.Character(2) == ' ' && editor.Initials == "B");
 });
+Test("milestone side strips hug the hit line on compact and cabinet fields", () =>
+{
+    foreach (double height in new[] { 81d, 360d, 640d, 1080d })
+    {
+        var field = new LaneLayout(460, height);
+        var band = MilestoneBand.At(field);
+        Check(band.Top >= 0 && band.Bottom <= height && band.Height <= 165);
+        Check(band.Top < field.Target && field.Target < band.Bottom);
+        if (height >= 360) Check(band.Bottom < height / 2);
+        var reverse = field with { Reverse = true };
+        var reverseBand = MilestoneBand.At(reverse);
+        Check(Math.Abs(reverseBand.Top - (height - band.Bottom)) < 1e-8);
+        Check(reverseBand.Top < reverse.Target && reverse.Target < reverseBand.Bottom);
+    }
+});
 Test("streak milestones choose distinct effects and expire without strobing", () =>
 {
     Check(MilestoneFrame.At(1, .22, true, true)?.Motif == MilestoneMotif.Sparks);

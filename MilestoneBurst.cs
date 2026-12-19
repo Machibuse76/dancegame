@@ -3,8 +3,8 @@ using System.Windows.Media;
 
 namespace PacDancegameDemo;
 
-// One render-only effect layer per deck. Clip each burst to the bottom side
-// strips and leave the live chart, background video, and layout untouched.
+// One render-only effect layer per deck. Clip each burst to the side
+// strips beside the receptors and leave the live chart, background video, and layout untouched.
 internal sealed class MilestoneBurst : FrameworkElement
 {
     private static readonly Geometry Flame = Shape("M .49,1 C .11,1 .03,.80 .15,.59 C .20,.48 .24,.37 .22,.24 C .35,.29 .37,.45 .39,.51 C .48,.31 .58,.22 .54,0 C .76,.13 .84,.42 .78,.56 C .89,.51 .92,.43 .91,.37 C 1.10,.70 .96,1 .49,1 Z");
@@ -17,7 +17,7 @@ internal sealed class MilestoneBurst : FrameworkElement
     private static readonly Brush FireOuter = Gradient("#FFE772", "#FF6042", "#C52B58");
     private static readonly Brush FireInner = Gradient("#FFFAC9", "#FFD743", "#F58430");
     private readonly DrawingVisual layer = new();
-    private (MilestoneFrame Frame, double Width, double Height)? drawn;
+    private (MilestoneFrame Frame, LaneLayout Field)? drawn;
 
     public MilestoneBurst()
     {
@@ -30,27 +30,27 @@ internal sealed class MilestoneBurst : FrameworkElement
     protected override Visual GetVisualChild(int index) =>
         index == 0 ? layer : throw new ArgumentOutOfRangeException(nameof(index));
 
-    public void Paint(int tier, double elapsed, bool enabled)
+    public void Paint(LaneLayout field, int tier, double elapsed, bool enabled)
     {
         var sample = MilestoneFrame.At(tier, elapsed, enabled, SystemParameters.ClientAreaAnimation);
-        double width = ActualWidth, height = ActualHeight;
-        if (sample is not { } frame || width < 40 || height < 80)
+        double width = field.Width;
+        if (sample is not { } frame || width < 40 || !field.Ready)
         {
             Clear();
             return;
         }
-        if (drawn == (frame, width, height)) return;
-        drawn = (frame, width, height);
+        if (drawn == (frame, field)) return;
+        drawn = (frame, field);
         double edge = MilestoneFrame.EdgeWidth(width);
-        double sky = Math.Min(165, height * .41);
+        var band = MilestoneBand.At(field);
         using var draw = layer.RenderOpen();
         draw.PushOpacity(frame.Opacity);
         for (int i = 0; i < 2; i++)
         {
             double left = i == 0 ? 0 : width - edge;
-            draw.PushClip(new RectangleGeometry(new Rect(left, height - sky, edge, sky)));
+            draw.PushClip(new RectangleGeometry(new Rect(left, band.Top, edge, band.Height)));
             if (i == 1) draw.PushTransform(new MatrixTransform(-1, 0, 0, 1, width, 0));
-            DrawSide(draw, edge, height, sky, frame, i);
+            DrawSide(draw, edge, band.Bottom, band.Height, frame, i);
             if (i == 1) draw.Pop();
             draw.Pop();
         }
@@ -90,7 +90,8 @@ internal sealed class MilestoneBurst : FrameworkElement
             double phase = n * 1.77 + side * .63;
             double spread = (n % 7) / 6d;
             double arc = (frame.Motif == MilestoneMotif.Confetti ? .80 : .58) * (1 - Math.Pow(1 - p, 3));
-            double y = height - sky * (.06 + spread * arc + (n % 3) * .055);
+            double start = frame.Motif == MilestoneMotif.Confetti ? .33 : .20;
+            double y = height - sky * (start + spread * arc * (1 - start) + (n % 3) * .055);
             double x = edge * (.46 + .30 * Math.Sin(phase + p * 2));
             double size = Math.Clamp(edge * (.14 + (n % 4) * .046), 2, 15);
             var (geometry, brush) = frame.Motif switch

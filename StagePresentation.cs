@@ -163,18 +163,25 @@ internal readonly record struct HoldArrowPattern(double Size, double Stride, dou
 // that note's lane and mirrors behind it when the scroll direction changes.
 internal readonly record struct StreakWakeParticle(double X, double Y, double Radius, double Opacity, bool Glint)
 {
+    public static double Intensity(int combo)
+    {
+        if (combo <= 10) return 0;
+        if (combo <= 100) return .78 * (combo - 10) / 90;
+        return .78 + .22 * (Math.Min(combo, 400) - 100) / 300;
+    }
+
     public static IEnumerable<StreakWakeParticle> Pattern(int tier, int lane, bool reverse)
     {
         if (tier is < 1 or > 4 || lane is < 0 or > 3) yield break;
-        int count = 6 + 3 * tier;
+        int count = 8 + 6 * tier;
         for (int i = 0; i < count; i++)
         {
             double progress = (i + .35) / count;
             double spread = (20 + 16 * Math.Sin(i * 2.13 + lane * .73)) * (1 - .58 * progress);
             double x = 50 + (i % 2 == 0 ? spread : -spread);
-            double y = 72 + progress * (48 + 17 * tier);
-            double size = (1.8 + (i % 4) * .65 + tier * .2) * (1 - .57 * progress);
-            yield return new(x, reverse ? 100 - y : y, size, .88 - .62 * progress, i % 3 == 0);
+            double y = 72 + progress * (54 + 17 * tier);
+            double size = (2.05 + (i % 4) * .70 + tier * .30) * (1 - .50 * progress);
+            yield return new(x, reverse ? 100 - y : y, size, .93 - .57 * progress, i % (tier >= 3 ? 2 : 3) == 0);
         }
     }
 }
@@ -182,21 +189,29 @@ internal readonly record struct StreakWakeParticle(double X, double Y, double Ra
 // A low-density, normalized field so ambience is independent of chart motion.
 internal readonly record struct LaneStreakParticle(double X, double Y, double Radius, double Opacity, double Angle)
 {
-    public static int Count(int tier) => tier switch { 1 => 3, 2 => 5, 3 => 8, 4 => 11, _ => 0 };
+    private const int MaxPerLane = 48;
+    public static int Count(int combo)
+    {
+        if (combo < 10) return 0;
+        // Add particles between milestones and keep building after 100.
+        // Limit each player to 192 small particles for long charts.
+        return combo <= 100 ? 8 + (combo - 10) * 2 / 7
+            : Math.Min(MaxPerLane, 33 + (combo - 100) / 20);
+    }
     public static double TintOpacity(int tier) => tier switch { 1 => .12, 2 => .15, 3 => .19, 4 => .23, _ => 0 };
 
     public static LaneStreakParticle At(int tier, int lane, int index, double seconds, bool reverse)
     {
-        if (lane is < 0 or > 3 || index < 0 || index >= Count(tier) || !double.IsFinite(seconds)) return default;
+        if (tier is < 1 or > 4 || lane is < 0 or > 3 || index < 0 || index >= MaxPerLane || !double.IsFinite(seconds)) return default;
         double offset = index * .61803398875 + lane * .372 + .13;
-        double cycle = offset + seconds * (.076 + .017 * tier + .013 * (index % 4));
+        double cycle = offset + seconds * (.10 + .018 * (index % 4));
         double travel = cycle - Math.Floor(cycle);
         double y = .94 - .87 * travel;
         double sway = Math.Sin(seconds * .92 + offset * Math.Tau);
         double x = (index % 2 == 0 ? .16 : .84) + .075 * sway;
         double taper = Math.Min(1, Math.Min(travel, 1 - travel) * 5);
         double radius = (1.15 + .28 * tier + .32 * (index % 3)) * (.74 + .26 * taper);
-        double opacity = (.12 + .052 * tier) * taper;
+        double opacity = (.16 + .061 * tier) * taper;
         double angle = sway * .8 + offset;
         return new(x, reverse ? 1 - y : y, radius, opacity, reverse ? -angle : angle);
     }

@@ -16,6 +16,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
     private static readonly DrawingGroup[,,] WakeArt = BuildWakeArt();
     private readonly DrawingVisual wake = new();
     private readonly TranslateTransform wakeDrift = new();
+    private readonly ScaleTransform wakeStretch = new();
     private readonly int lane;
     private Transform scale = Transform.Identity;
     private int tier;
@@ -36,7 +37,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
         index == 0 ? wake : throw new ArgumentOutOfRangeException(nameof(index));
 
     public static void Update(Canvas canvas, ref StreakArrowTrail? trail, FrameworkElement head,
-        TranslateTransform motion, int lane, int tier, double seconds, double stepTime, bool reverse = false)
+        TranslateTransform motion, int lane, int tier, double seconds, double stepTime, bool reverse = false, int combo = 0)
     {
         if (tier <= 0)
         {
@@ -62,19 +63,24 @@ internal sealed class StreakArrowTrail : FrameworkElement
         }
         // Gentle shimmer only, not a full brightness flash. Each note gets its own phase.
         double phase = (seconds * 1.3 + stepTime * .59 + lane * .17) * Math.Tau;
-        trail.Opacity = .74 + .10 * Math.Sin(phase);
-        // Drift only the particle art. The head, ghosts, and lane share their original travel.
-        trail.wakeDrift.Y = (reverse ? -1 : 1) * trail.Width * (.055 + .055 * Math.Cos(phase));
+        double intensity = StreakWakeParticle.Intensity(combo);
+        trail.Opacity = .78 + .12 * intensity + (.075 + .02 * intensity) * Math.Sin(phase);
+        trail.wake.Opacity = .74 + .26 * intensity;
+        // Grow only the wake and anchor the stretch at the head. Notes and
+        // ghost silhouettes still use exactly the same scrolling transform.
+        trail.wakeStretch.ScaleY = 1 + .54 * intensity;
+        trail.wakeDrift.Y = (reverse ? -1 : 1) * trail.Width * (.055 + (.055 + .03 * intensity) * Math.Cos(phase));
     }
 
     public void Resize(double size, double x)
     {
         Width = size;
-        Height = size * 2.1;
+        Height = size * 2.8;
         var next = new ScaleTransform(size / 100, size / 100);
         next.Freeze();
         scale = next;
-        wake.Transform = new TransformGroup { Children = { scale, wakeDrift } };
+        wakeStretch.CenterY = size * (reverse == 0 ? .72 : .28);
+        wake.Transform = new TransformGroup { Children = { scale, wakeStretch, wakeDrift } };
         Canvas.SetLeft(this, x);
         InvalidateVisual();
     }
@@ -113,7 +119,11 @@ internal sealed class StreakArrowTrail : FrameworkElement
                     dc.Pop();
                 }
                 else
+                {
                     dc.DrawEllipse(color, null, center, p.Radius * .64, p.Radius * 1.17);
+                    if (level >= 2)
+                        dc.DrawEllipse(tierColor, null, center, p.Radius * .28, p.Radius * .70);
+                }
                 dc.Pop();
             }
             drawing.Freeze();

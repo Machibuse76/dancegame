@@ -1092,12 +1092,20 @@ Test("tighter timing gets more particles within the same grade, early or late", 
 Test("streak wakes grow with the combo, mirror behind reverse notes and stay lane-local", () =>
 {
     Check(!StreakWakeParticle.Pattern(0, 0, false).Any());
+    double intensity = -1;
+    foreach (int combo in new[] { 10, 18, 25, 60, 100, 200, 400 })
+    {
+        double sample = StreakWakeParticle.Intensity(combo);
+        Check(sample > intensity && sample <= 1);
+        intensity = sample;
+    }
+    Check(StreakWakeParticle.Intensity(int.MaxValue) == 1);
     for (int lane = 0; lane < 4; lane++)
     {
         var small = StreakWakeParticle.Pattern(1, lane, false).ToArray();
         var large = StreakWakeParticle.Pattern(4, lane, false).ToArray();
         var reverse = StreakWakeParticle.Pattern(4, lane, true).ToArray();
-        Check(small.Length == 9 && large.Length == 18 && large[^1].Y > small[^1].Y);
+        Check(small.Length == 14 && large.Length == 32 && large[^1].Y > small[^1].Y);
         Check(large.Any(p => p.Glint) && large.Any(p => !p.Glint) && large[0].Opacity > large[^1].Opacity);
         for (int j = 0; j < large.Length; j++)
         {
@@ -1109,25 +1117,33 @@ Test("streak wakes grow with the combo, mirror behind reverse notes and stay lan
     }
 });
 
-Test("lane ambience gets denser by tier, stays faint, and mirrors in reverse", () =>
+Test("lane ambience grows between milestones and past 100, with a cap", () =>
 {
-    Check(LaneStreakParticle.Count(0) == 0 && LaneStreakParticle.Count(5) == 0);
+    Check(LaneStreakParticle.Count(0) == 0 && LaneStreakParticle.Count(9) == 0);
     int prior = 0;
-    for (int tier = 1; tier <= 4; tier++)
+    foreach (int combo in new[] { 10, 15, 21, 25, 37, 50, 75, 100, 140, 200, 400 })
     {
-        int count = LaneStreakParticle.Count(tier);
-        Check(count > prior && count <= 12);
+        int count = LaneStreakParticle.Count(combo);
+        Check(count > prior && count <= 48);
         prior = count;
-        for (int lane = 0; lane < 4; lane++)
-        for (int slot = 0; slot < count; slot++)
-        {
-            var p = LaneStreakParticle.At(tier, lane, slot, 3.5, false);
-            var reverse = LaneStreakParticle.At(tier, lane, slot, 3.5, true);
-            Check(p.X is > .08 and < .92 && Math.Abs(p.X - .5) > .24);
-            Check(p.Radius is > 0 and < 4 && p.Opacity is >= 0 and <= .34);
-            Check(p.Y is >= .06 and <= .95 && Math.Abs(p.Y + reverse.Y - 1) < .00001);
-            Check(p.X == reverse.X && p.Angle == -reverse.Angle);
-        }
+    }
+    Check(LaneStreakParticle.Count(10) == 8 && LaneStreakParticle.Count(100) == 33);
+    Check(LaneStreakParticle.Count(int.MaxValue) == 48);
+});
+
+Test("ambient particles stay lane-local, don't jump at a milestone, and mirror in reverse", () =>
+{
+    for (int tier = 1; tier <= 4; tier++)
+    for (int lane = 0; lane < 4; lane++)
+    for (int slot = 0; slot < 48; slot++)
+    {
+        var p = LaneStreakParticle.At(tier, lane, slot, 3.5, false);
+        var reverse = LaneStreakParticle.At(tier, lane, slot, 3.5, true);
+        Check(p.X is > .08 and < .92 && Math.Abs(p.X - .5) > .24);
+        Check(p.Radius is > 0 and < 4 && p.Opacity is >= 0 and <= .41);
+        Check(p.Y is >= .06 and <= .95 && Math.Abs(p.Y + reverse.Y - 1) < .00001);
+        Check(p.X == reverse.X && p.Angle == -reverse.Angle);
+        Check(p.Y == LaneStreakParticle.At(1, lane, slot, 3.5, false).Y);
     }
     Check(LaneStreakParticle.At(0, 0, 0, 0, false) == default);
     Check(LaneStreakParticle.At(4, 0, 0, 2, false) != LaneStreakParticle.At(4, 0, 0, 3, false));

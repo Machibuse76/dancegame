@@ -203,7 +203,7 @@ internal sealed class DuoDeck
         bool active = showStreakEffects && streak.Tier > 0;
         int effectTier = active && SystemParameters.ClientAreaAnimation ? streak.Tier : 0;
         double elapsed = wallTime - cueAt;
-        laneStreak.Paint(layout, active ? streak.Tier : 0, wallTime);
+        laneStreak.Paint(layout, active ? streak.Tier : 0, streak.Count, wallTime);
         streakBurst.Paint(streak.Tier, elapsed, active && cueAt >= 0);
         cue.Opacity = active && cueAt >= 0 ? Math.Clamp((1.2 - elapsed) / .4, 0, 1) : 0;
         rail.Opacity = active ? .55 + .35 * Math.Clamp(1 - elapsed / .6, 0, 1) : 0;
@@ -239,10 +239,10 @@ internal sealed class DuoDeck
             double center = step.State == StepState.Holding ? layout.StandardTarget : layout.StandardNote(step.Note.Time - visualTime, approach);
             visual.Motion.Y = layout.Present(center) - layout.ArrowSize / 2;
             StreakArrowTrail.Update(notes, ref visual.StreakTrail, visual.Head, visual.Motion,
-                step.Note.Lane, effectTier, wallTime, step.Note.Time, layout.Reverse);
+                step.Note.Lane, effectTier, wallTime, step.Note.Time, layout.Reverse, streak.Count);
             if (visual.Tail is { } ribbon && step.Note.Tail is { } end)
                 ribbon.Paint(visual.Head, center, layout.StandardNote(end - visualTime, approach),
-                    step.State == StepState.Holding, visualTime, layout.Reverse, effectTier);
+                    step.State == StepState.Holding, visualTime, layout.Reverse, effectTier > 0 ? streak.Count : 0);
         }
         foreach (var step in expired) visible.Remove(step);
     }

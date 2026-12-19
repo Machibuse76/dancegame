@@ -34,7 +34,7 @@ internal sealed class HoldTrail : FrameworkElement
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => index == 0 ? visual : throw new ArgumentOutOfRangeException(nameof(index));
 
-    public void Paint(Path head, double top, double bottom, bool holding, double time, bool reverse = false, int streakTier = 0)
+    public void Paint(Path head, double top, double bottom, bool holding, double time, bool reverse = false, int streakCombo = 0)
     {
         if (lit != holding)
         {
@@ -56,6 +56,7 @@ internal sealed class HoldTrail : FrameworkElement
         bool motion = SystemParameters.ClientAreaAnimation;
         double shimmer = HoldTrailSlice.SparklePhase(time, holding, motion);
         var (cos, sin) = Direction[lane];
+        double streakIntensity = StreakWakeParticle.Intensity(streakCombo);
         using var draw = visual.RenderOpen();
         draw.PushClip(new RectangleGeometry(new Rect(0,
             reverse ? Height - slice.Bottom : slice.Top, Width, slice.Length)));
@@ -82,15 +83,15 @@ internal sealed class HoldTrail : FrameworkElement
                     Math.Clamp(pattern.Size * (holding ? .052 : .036), 1, 5), (holding ? .65 : .40) + .30 * sheen);
                 // The linked tail arrows get their own little wake as well as
                 // the full-size note head. The tail slice still owns clipping.
-                if (motion && streakTier > 0)
+                if (motion && streakCombo >= 10)
                 {
                     double behind = reverse ? -1 : 1;
-                    for (int spark = 0; spark < (streakTier >= 3 ? 2 : 1); spark++)
+                    for (int spark = 0; spark < (streakCombo >= 100 ? 3 : streakCombo >= 25 ? 2 : 1); spark++)
                     {
                         double dotX = x - side * pattern.Size * (1.42 + spark * .24);
-                        double dotY = y + behind * pattern.Size * (.21 + .17 * spark + .065 * sheen);
-                        DrawSpark(draw, dotX, dotY, Math.Clamp(pattern.Size * (.041 - .008 * spark), 1, 4),
-                            (.40 - .10 * spark) + .34 * sheen);
+                        double dotY = y + behind * pattern.Size * (.16 + (.16 + .045 * streakIntensity) * spark + .065 * sheen);
+                        DrawSpark(draw, dotX, dotY, Math.Clamp(pattern.Size * (.045 + .020 * streakIntensity - .008 * spark), 1, 5),
+                            (.45 - .085 * spark) + .29 * sheen + .19 * streakIntensity);
                     }
                 }
             }

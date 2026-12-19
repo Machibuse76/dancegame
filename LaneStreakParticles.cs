@@ -15,7 +15,7 @@ internal sealed class LaneStreakParticles : FrameworkElement
     private readonly DrawingVisual drawing = new();
     private Size tintSize;
     private bool tintDrawn;
-    private (LaneLayout Layout, int Tier, double Tick)? drawn;
+    private (LaneLayout Layout, int Tier, int Count, double Tick)? drawn;
 
     public LaneStreakParticles()
     {
@@ -33,10 +33,10 @@ internal sealed class LaneStreakParticles : FrameworkElement
         0 => tint, 1 => drawing, _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
 
-    public void Paint(LaneLayout layout, int tier, double wall)
+    public void Paint(LaneLayout layout, int tier, int combo, double wall)
     {
-        int count = LaneStreakParticle.Count(tier);
-        if (count == 0 || !layout.Ready || !double.IsFinite(wall))
+        int count = LaneStreakParticle.Count(combo);
+        if (tier is < 1 or > 4 || count == 0 || !layout.Ready || !double.IsFinite(wall))
         {
             Clear();
             return;
@@ -50,8 +50,8 @@ internal sealed class LaneStreakParticles : FrameworkElement
         }
 
         double tick = Math.Floor(wall * 28);
-        if (drawn == (layout, tier, tick)) return;
-        drawn = (layout, tier, tick);
+        if (drawn == (layout, tier, count, tick)) return;
+        drawn = (layout, tier, count, tick);
         double laneWidth = layout.Width / 4;
         double size = Math.Clamp(laneWidth / 112, .55, 1.15);
         using var dc = drawing.RenderOpen();
@@ -63,11 +63,13 @@ internal sealed class LaneStreakParticles : FrameworkElement
             // Keep the strongest particles away from the receptors, even in reverse.
             double clearance = Math.Clamp((Math.Abs(y - layout.Target) - layout.ArrowSize * .45)
                 / Math.Max(12, layout.ArrowSize * .40), .10, 1);
-            dc.PushOpacity(p.Opacity * clearance);
+            double opacity = p.Opacity * clearance;
+            if (opacity < .025) continue;
+            dc.PushOpacity(opacity);
             Brush ink = tier == 4 && index % 3 == 0 ? Brushes.HotPink : ColorByTier[tier - 1];
             double radius = p.Radius * size;
-            if (tier == 1)
-                dc.DrawEllipse(ink, null, new Point(x, y), radius, radius);
+            if (tier == 1 || index % 3 == 2)
+                dc.DrawEllipse(ink, null, new Point(x, y), radius * .73, radius);
             else
             {
                 double c = Math.Cos(p.Angle) * radius, s = Math.Sin(p.Angle) * radius;

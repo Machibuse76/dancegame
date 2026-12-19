@@ -155,7 +155,7 @@ internal static class Program
         var ambientType = ambientSolo.GetType();
         var laneTintLayout = Activator.CreateInstance(typeof(MainWindow).Assembly.GetType("PacDancegameDemo.LaneLayout")!,
             [400d, 300d, false]);
-        ambientType.GetMethod("Paint")!.Invoke(ambientSolo, [laneTintLayout, 4, 2d]);
+        ambientType.GetMethod("Paint")!.Invoke(ambientSolo, [laneTintLayout, 4, 100, 2d]);
         var tintDrawing = (System.Windows.Media.DrawingVisual)System.Windows.Media.VisualTreeHelper.GetChild(ambientSolo, 0);
         if (tintDrawing.Drawing.Children.Count != 4 || tintDrawing.Opacity <= 0 || tintDrawing.Opacity >= .25)
             throw new Exception("An active streak must shade all four lanes without obscuring the video.");
@@ -168,7 +168,7 @@ internal static class Program
         Canvas.SetLeft(trailHead, 40);
         trailCanvas.Children.Add(trailHead);
         var updateTrail = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.StreakArrowTrail")!.GetMethod("Update")!;
-        object?[] trailArgs = [trailCanvas, null, trailHead, trailMotion, 0, 4, .41d, 1d, true];
+        object?[] trailArgs = [trailCanvas, null, trailHead, trailMotion, 0, 4, .41d, 1d, true, 100];
         updateTrail.Invoke(null, trailArgs);
         if (trailArgs[1] is not FrameworkElement trail || !ReferenceEquals(trailCanvas.Children[0], trail) ||
             !ReferenceEquals(trailCanvas.Children[1], trailHead) || trail.IsHitTestVisible ||

@@ -492,7 +492,7 @@ public partial class MainWindow : Window
             return;
         }
         double elapsed = Math.Max(0, wall - streakCueStart);
-        laneStreak.Paint(lanes, streak.Tier, wall);
+        laneStreak.Paint(lanes, streak.Tier, streak.Count, wall);
         streakBurst.Paint(streak.Tier, elapsed, streakCueStart >= 0);
         // A single eased highlight, not a repeating flash or a stage transform.
         double fade = Math.Clamp(1 - elapsed / 1.05, 0, 1);
@@ -542,11 +542,11 @@ public partial class MainWindow : Window
             // Per-frame motion only changes render transforms; no layout invalidation.
             visual.Motion.Y = lanes.Present(center) - size / 2;
             StreakArrowTrail.Update(Notes, ref visual.StreakTrail, visual.Head, visual.Motion,
-                visual.Lane, effectTier, wallTime, s.Note.Time, lanes.Reverse);
+                visual.Lane, effectTier, wallTime, s.Note.Time, lanes.Reverse, streak.Count);
             if (visual.Tail is not null && s.Note.Tail is { } end)
             {
                 visual.Tail.Paint(visual.Head, center, lanes.StandardNote(end - now, approach),
-                    s.State == StepState.Holding, now, lanes.Reverse, effectTier);
+                    s.State == StepState.Holding, now, lanes.Reverse, effectTier > 0 ? streak.Count : 0);
             }
         }
         foreach (var step in retired) visible.Remove(step);

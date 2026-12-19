@@ -159,6 +159,26 @@ internal readonly record struct HoldArrowPattern(double Size, double Stride, dou
     public static double Present(double center, double height, bool reverse) => reverse ? height - center : center;
 }
 
+// Particle coordinates are in a 100-unit arrow box. The wake stays inside
+// that note's lane and mirrors behind it when the scroll direction changes.
+internal readonly record struct StreakWakeParticle(double X, double Y, double Radius, double Opacity, bool Glint)
+{
+    public static IEnumerable<StreakWakeParticle> Pattern(int tier, int lane, bool reverse)
+    {
+        if (tier is < 1 or > 4 || lane is < 0 or > 3) yield break;
+        int count = 6 + 3 * tier;
+        for (int i = 0; i < count; i++)
+        {
+            double progress = (i + .35) / count;
+            double spread = (20 + 16 * Math.Sin(i * 2.13 + lane * .73)) * (1 - .58 * progress);
+            double x = 50 + (i % 2 == 0 ? spread : -spread);
+            double y = 72 + progress * (48 + 17 * tier);
+            double size = (1.8 + (i % 4) * .65 + tier * .2) * (1 - .57 * progress);
+            yield return new(x, reverse ? 100 - y : y, size, .88 - .62 * progress, i % 3 == 0);
+        }
+    }
+}
+
 internal enum MilestoneMotif { Sparks, Lightning, Fire, Confetti }
 
 internal readonly record struct MilestoneFrame(MilestoneMotif Motif, double Progress, double Opacity, bool Animated)

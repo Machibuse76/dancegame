@@ -34,7 +34,7 @@ internal sealed class HoldTrail : FrameworkElement
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => index == 0 ? visual : throw new ArgumentOutOfRangeException(nameof(index));
 
-    public void Paint(Path head, double top, double bottom, bool holding, double time, bool reverse = false)
+    public void Paint(Path head, double top, double bottom, bool holding, double time, bool reverse = false, int streakTier = 0)
     {
         if (lit != holding)
         {
@@ -80,6 +80,19 @@ internal sealed class HoldTrail : FrameworkElement
                 double side = index % 2 == 0 ? -.23 : .23;
                 DrawSpark(draw, x + side * pattern.Size, y - pattern.Size * .15,
                     Math.Clamp(pattern.Size * (holding ? .052 : .036), 1, 5), (holding ? .65 : .40) + .30 * sheen);
+                // The linked tail arrows get their own little wake as well as
+                // the full-size note head. The tail slice still owns clipping.
+                if (motion && streakTier > 0)
+                {
+                    double behind = reverse ? -1 : 1;
+                    for (int spark = 0; spark < (streakTier >= 3 ? 2 : 1); spark++)
+                    {
+                        double dotX = x - side * pattern.Size * (1.42 + spark * .24);
+                        double dotY = y + behind * pattern.Size * (.21 + .17 * spark + .065 * sheen);
+                        DrawSpark(draw, dotX, dotY, Math.Clamp(pattern.Size * (.041 - .008 * spark), 1, 4),
+                            (.40 - .10 * spark) + .34 * sheen);
+                    }
+                }
             }
         }
         draw.Pop();

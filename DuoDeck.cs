@@ -239,7 +239,7 @@ internal sealed class DuoDeck
                 step.Note.Lane, effectTier, wallTime, step.Note.Time, layout.Reverse);
             if (visual.Tail is { } ribbon && step.Note.Tail is { } end)
                 ribbon.Paint(visual.Head, center, layout.StandardNote(end - visualTime, approach),
-                    step.State == StepState.Holding, visualTime, layout.Reverse);
+                    step.State == StepState.Holding, visualTime, layout.Reverse, effectTier);
         }
         foreach (var step in expired) visible.Remove(step);
     }

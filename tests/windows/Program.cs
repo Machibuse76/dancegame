@@ -143,6 +143,23 @@ internal static class Program
         var particles = fxField.Children.OfType<FrameworkElement>().Single(el => el.Name == "SoloHitParticles");
         if (particles.IsHitTestVisible || fxField.Children.IndexOf(particles) >= fxField.Children.IndexOf(Get<Canvas>("Notes")))
             throw new Exception("Hit particles must stay behind arrows and should never intercept input.");
+        // The extra streak art is layered below, never a transform on the head.
+        var trailCanvas = new Canvas();
+        var trailHead = new Border { Width = 70, Height = 70 };
+        var trailMotion = new System.Windows.Media.TranslateTransform(0, 136);
+        Canvas.SetLeft(trailHead, 40);
+        trailCanvas.Children.Add(trailHead);
+        var updateTrail = typeof(MainWindow).Assembly.GetType("PacDancegameDemo.StreakArrowTrail")!.GetMethod("Update")!;
+        object?[] trailArgs = [trailCanvas, null, trailHead, trailMotion, 0, 4, .41d, 1d, true];
+        updateTrail.Invoke(null, trailArgs);
+        if (trailArgs[1] is not FrameworkElement trail || !ReferenceEquals(trailCanvas.Children[0], trail) ||
+            !ReferenceEquals(trailCanvas.Children[1], trailHead) || trail.IsHitTestVisible ||
+            System.Windows.Media.VisualTreeHelper.GetChildrenCount(trail) != 1 || trailMotion.Y != 136)
+            throw new Exception("The streak wake must sit behind the head without moving it or taking input.");
+        trailArgs[5] = 0;
+        updateTrail.Invoke(null, trailArgs);
+        if (trail.Opacity != 0) throw new Exception("A broken streak must shut off its particle wake.");
+
         var edgeLeds = Get<FrameworkElement>("StageLeds");
         var paintLeds = edgeLeds.GetType().GetMethod("Paint")!;
         void Layout(Size size)

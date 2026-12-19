@@ -11,7 +11,11 @@ internal sealed class StreakArrowTrail : FrameworkElement
     private static readonly Color[] Palette = [Colors.Aqua, Colors.GreenYellow, Colors.Orange, Colors.HotPink];
     private static readonly double[] Angles = [-90, 180, 0, 90];
     private static readonly Geometry Arrow = ComicArt.Arrow;
+    private static readonly Geometry Glint = Geometry.Parse("M 0,-1 L .21,-.24 1,0 .21,.24 0,1 -.21,.24 -1,0 -.21,-.24 Z");
     private static readonly DrawingGroup[,,] Art = BuildArt();
+    private static readonly DrawingGroup[,,] WakeArt = BuildWakeArt();
+    private readonly DrawingVisual wake = new();
+    private readonly TranslateTransform wakeDrift = new();
     private readonly int lane;
     private Transform scale = Transform.Identity;
     private int tier;
@@ -24,7 +28,12 @@ internal sealed class StreakArrowTrail : FrameworkElement
         IsHitTestVisible = false;
         RenderTransform = motion;
         UseLayoutRounding = false;
+        AddVisualChild(wake);
     }
+
+    protected override int VisualChildrenCount => 1;
+    protected override Visual GetVisualChild(int index) =>
+        index == 0 ? wake : throw new ArgumentOutOfRangeException(nameof(index));
 
     public static void Update(Canvas canvas, ref StreakArrowTrail? trail, FrameworkElement head,
         TranslateTransform motion, int lane, int tier, double seconds, double stepTime, bool reverse = false)
@@ -34,6 +43,7 @@ internal sealed class StreakArrowTrail : FrameworkElement
             if (trail is not null) trail.Opacity = 0;
             return;
         }
+        tier = Math.Min(tier, 4);
         if (trail is null)
         {
             trail = new StreakArrowTrail(lane, motion, reverse);
@@ -46,19 +56,25 @@ internal sealed class StreakArrowTrail : FrameworkElement
         if (trail.tier != tier)
         {
             trail.tier = tier;
+            using (var draw = trail.wake.RenderOpen())
+                draw.DrawDrawing(WakeArt[lane, trail.tier - 1, trail.reverse]);
             trail.InvalidateVisual();
         }
         // Gentle shimmer only, not a full brightness flash. Each note gets its own phase.
-        trail.Opacity = .67 + .105 * Math.Sin((seconds * 1.3 + stepTime * .59 + lane * .17) * Math.Tau);
+        double phase = (seconds * 1.3 + stepTime * .59 + lane * .17) * Math.Tau;
+        trail.Opacity = .74 + .10 * Math.Sin(phase);
+        // Drift only the particle art. The head, ghosts, and lane share their original travel.
+        trail.wakeDrift.Y = (reverse ? -1 : 1) * trail.Width * (.055 + .055 * Math.Cos(phase));
     }
 
     public void Resize(double size, double x)
     {
         Width = size;
-        Height = size * 1.8;
+        Height = size * 2.1;
         var next = new ScaleTransform(size / 100, size / 100);
         next.Freeze();
         scale = next;
+        wake.Transform = new TransformGroup { Children = { scale, wakeDrift } };
         Canvas.SetLeft(this, x);
         InvalidateVisual();
     }
@@ -70,6 +86,40 @@ internal sealed class StreakArrowTrail : FrameworkElement
         dc.PushTransform(scale);
         dc.DrawDrawing(Art[lane, tier - 1, reverse]);
         dc.Pop();
+    }
+
+    private static DrawingGroup[,,] BuildWakeArt()
+    {
+        var drawings = new DrawingGroup[4, 4, 2];
+        Glint.Freeze();
+        for (int lane = 0; lane < 4; lane++)
+        for (int level = 0; level < 4; level++)
+        for (int reverse = 0; reverse < 2; reverse++)
+        {
+            var drawing = new DrawingGroup();
+            var tierColor = new SolidColorBrush(Palette[level]);
+            tierColor.Freeze();
+            using (var dc = drawing.Open())
+            foreach (var p in StreakWakeParticle.Pattern(level + 1, lane, reverse != 0))
+            {
+                var center = new Point(p.X, p.Y);
+                dc.PushOpacity(p.Opacity);
+                var color = p.Glint ? tierColor : ComicArt.Lane(lane);
+                if (p.Glint)
+                {
+                    dc.DrawEllipse(color, null, center, p.Radius, p.Radius);
+                    dc.PushTransform(new MatrixTransform(p.Radius * 1.25, 0, 0, p.Radius * 1.75, p.X, p.Y));
+                    dc.DrawGeometry(ComicArt.Paper, null, Glint);
+                    dc.Pop();
+                }
+                else
+                    dc.DrawEllipse(color, null, center, p.Radius * .64, p.Radius * 1.17);
+                dc.Pop();
+            }
+            drawing.Freeze();
+            drawings[lane, level, reverse] = drawing;
+        }
+        return drawings;
     }
 
     private static DrawingGroup[,,] BuildArt()

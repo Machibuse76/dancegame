@@ -541,7 +541,7 @@ public partial class MainWindow : Window
             if (visual.Tail is not null && s.Note.Tail is { } end)
             {
                 visual.Tail.Paint(visual.Head, center, lanes.StandardNote(end - now, approach),
-                    s.State == StepState.Holding, now, lanes.Reverse);
+                    s.State == StepState.Holding, now, lanes.Reverse, effectTier);
             }
         }
         foreach (var step in retired) visible.Remove(step);

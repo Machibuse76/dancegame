@@ -1089,6 +1089,26 @@ Test("tighter timing gets more particles within the same grade, early or late", 
     Check(HitParticleFrame.At(Judge.Perfect, false, .12, true, double.NaN) is { Precision: .5 });
 });
 
+Test("streak wakes grow with the combo, mirror behind reverse notes and stay lane-local", () =>
+{
+    Check(!StreakWakeParticle.Pattern(0, 0, false).Any());
+    for (int lane = 0; lane < 4; lane++)
+    {
+        var small = StreakWakeParticle.Pattern(1, lane, false).ToArray();
+        var large = StreakWakeParticle.Pattern(4, lane, false).ToArray();
+        var reverse = StreakWakeParticle.Pattern(4, lane, true).ToArray();
+        Check(small.Length == 9 && large.Length == 18 && large[^1].Y > small[^1].Y);
+        Check(large.Any(p => p.Glint) && large.Any(p => !p.Glint) && large[0].Opacity > large[^1].Opacity);
+        for (int j = 0; j < large.Length; j++)
+        {
+            var p = large[j];
+            Check(p.X - p.Radius * 1.25 >= 0 && p.X + p.Radius * 1.25 <= 100);
+            Check(Math.Abs(p.Y + reverse[j].Y - 100) < .00001);
+            Check(p.X == reverse[j].X && p.Radius == reverse[j].Radius);
+        }
+    }
+});
+
 Test("cabinet rail lamps climb once, stay bounded, and hold still on reduced motion", () =>
 {
     var early = MilestoneFrame.At(4, .35, true, true)!.Value;

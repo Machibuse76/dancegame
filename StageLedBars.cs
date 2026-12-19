@@ -38,37 +38,31 @@ internal sealed class StageLedBars : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        if (!enabled || RenderSize.Width < 100 || RenderSize.Height < 80) return;
-        double height = Math.Min(RenderSize.Height - 24, RenderSize.Height * .86);
-        double top = (RenderSize.Height - height) / 2;
-        int segments = Math.Clamp((int)(height / 13), 4, 32);
-        DrawRail(dc, EdgeInset, top, height, segments, left, Bass);
-        DrawRail(dc, RenderSize.Width - EdgeInset - RailWidth, top, height, segments, right, Music);
+        if (!enabled || RenderSize.Width < 100 || LedRailLayout.ForHeight(RenderSize.Height) is not { } rail) return;
+        DrawRail(dc, EdgeInset, rail, left, Bass);
+        DrawRail(dc, RenderSize.Width - EdgeInset - RailWidth, rail, right, Music);
     }
 
-    private static void DrawRail(DrawingContext dc, double x, double y, double height, int count, int level, Brush[] palette)
+    private static void DrawRail(DrawingContext dc, double x, LedRailLayout rail, int level, Brush[] palette)
     {
-        const double width = RailWidth, cap = 5;
-        dc.DrawRoundedRectangle(Housing, Rim, new Rect(x, y, width, height), 4, 4);
-        double pitch = (height - 2 * cap) / count;
-        double ledHeight = Math.Clamp(pitch - 2.0, 2, 16);
-        int litCount = (int)Math.Round(level * count / 32d);
+        const double width = RailWidth;
+        dc.DrawRoundedRectangle(Housing, Rim, new Rect(x, rail.Top, width, rail.Height), 4, 4);
+        int litCount = rail.LitCount(level);
         // A tiny pilot stays on between hits; strength is in the height, not a strobe.
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < rail.Count; i++)
         {
-            double bottom = y + height - cap - i * pitch;
-            double ledY = bottom - (pitch + ledHeight) / 2;
+            double ledY = rail.SegmentTop(i);
             bool lit = i < litCount;
-            Brush face = lit || i == 0 ? palette[Math.Min(2, i * 3 / count)] : Off;
+            Brush face = lit || i == 0 ? palette[Math.Min(2, i * 3 / rail.Count)] : Off;
             if (!lit && i == 0) dc.PushOpacity(.44);
-            dc.DrawRoundedRectangle(face, null, new Rect(x + 2, ledY, width - 4, ledHeight), 1.25, 1.25);
+            dc.DrawRoundedRectangle(face, null, new Rect(x + 2, ledY, width - 4, rail.SegmentHeight), 1.25, 1.25);
             if (lit) dc.DrawRoundedRectangle(Glint, null, new Rect(x + 3, ledY + 1, width - 6, 1), .5, .5);
             if (!lit && i == 0) dc.Pop();
         }
     }
 
     private static int Quantize(double level) => double.IsFinite(level)
-        ? (int)Math.Round(Math.Clamp(level, 0, 1) * 32) : 0;
+        ? (int)Math.Round(Math.Clamp(level, 0, 1) * LedRailLayout.LevelSteps) : 0;
 
     private static Brush Make(byte a, byte r, byte g, byte b)
     {

@@ -228,7 +228,7 @@ internal static class Program
             double[] xs = targets.Children.Cast<UIElement>().Select(Canvas.GetLeft).ToArray();
             if (window.FindResource("KickMascot") is not System.Windows.Media.DrawingImage)
                 throw new Exception("Missing cartoon marquee artwork.");
-            if (edgeLeds.IsHitTestVisible || edgeLeds.ActualWidth != Get<Grid>("Stage").ActualWidth)
+            if (edgeLeds.IsHitTestVisible || edgeLeds.RenderSize != Get<Grid>("Stage").RenderSize)
                 throw new Exception("The stage LED rail layer does not fit or blocks controls.");
             if (fieldWidth <= 0 || xs.Length != 4 || xs.Any(double.IsNaN))
                 throw new Exception("The WPF layout was not initialized.");

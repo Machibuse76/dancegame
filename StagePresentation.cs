@@ -103,6 +103,26 @@ internal sealed class Streak
     }
 }
 
+// The half-pixel inset keeps the housing's one-DIP rim inside the stage clip.
+internal readonly record struct LedRailLayout(double Height, int Count)
+{
+    public const double RimInset = .5, Cap = 3;
+    public const int LevelSteps = 128;
+    public double Top => RimInset;
+    public double Pitch => (Height - 2 * Cap) / Count;
+    public double SegmentHeight => Pitch - 2;
+    public double SegmentTop(int index) => Top + Height - Cap - (index + 1) * Pitch + 1;
+    public int LitCount(int level) => (int)Math.Round(Math.Clamp(level, 0, LevelSteps) * Count / (double)LevelSteps);
+
+    public static LedRailLayout? ForHeight(double stageHeight)
+    {
+        if (!double.IsFinite(stageHeight) || stageHeight < 80) return null;
+        double height = stageHeight - 2 * RimInset;
+        int count = (int)Math.Clamp(Math.Round((height - 2 * Cap) / 13), 4, LevelSteps);
+        return new(height, count);
+    }
+}
+
 // Geometry and clock for cosmetic hold trails. No scoring or lane inputs.
 internal readonly record struct HoldTrailSlice(double Top, double Bottom, bool ShowCap)
 {

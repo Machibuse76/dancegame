@@ -818,6 +818,20 @@ Test("reverse moves receptors and hold tails without changing lane x or note tim
 Test("chart radar profiles jumps, holds, speed and stamina without double-counting chords", ChartRadarTests.Run);
 Test("groove radar plots independent chart metrics with beat offsets", ChartRadarTests.GrooveAxes);
 
+Test("music LED rails fill the stage height with evenly spaced segments", () =>
+{
+    foreach (double height in new[] { 80d, 426d, 720d, 1350d, 2160d })
+    {
+        var rail = LedRailLayout.ForHeight(height)!.Value;
+        Check(rail.Top == .5 && rail.Top + rail.Height == height - .5);
+        Check(rail.LitCount(0) == 0 && rail.LitCount(LedRailLayout.LevelSteps) == rail.Count);
+        Check(rail.SegmentTop(rail.Count - 1) <= 5 &&
+            rail.SegmentTop(0) + rail.SegmentHeight >= height - 5);
+        Check(Math.Abs(rail.SegmentTop(0) - rail.SegmentTop(1) - rail.SegmentHeight - 2) < .001);
+    }
+    Check(LedRailLayout.ForHeight(0) is null && LedRailLayout.ForHeight(double.NaN) is null);
+});
+
 Test("music detector separates a bass tone from a treble tone and ignores phase cancellation", () =>
 {
     const int rate = 16000;
